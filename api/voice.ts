@@ -182,7 +182,8 @@ async function finishVoice(row: VoiceRow, trip: VoiceTrip | null, origin: string
   // Best effort: the message is already in Sunny's inbox.
   const pdf = await top3Pdf(row, trip, origin);
   const mail = await sendEmail({
-    ...voiceEmail(row, trip, flightsOf(row), `${origin}/`, `${origin}/sigma-logo.png`, Boolean(pdf)),
+    // The button opens this request in the Agent tab (not just the newest one).
+    ...voiceEmail(row, trip, flightsOf(row), `${origin}/?voice=${row.id}`, `${origin}/sigma-logo.png`, Boolean(pdf)),
     ...(pdf ? { attachments: [pdf] } : {}),
   });
   if (!mail.ok) console.warn(`[voice] email not sent: ${mail.reason}`);
@@ -480,7 +481,8 @@ async function submitChoice(request: Request, token: string): Promise<{ ok: true
   // Tell Sunny (to book) and the customer (a receipt). Best effort: the choice is already saved.
   const origin = originOf(request), logo = `${origin}/sigma-logo.png`;
   const customer = properName(row.name) || "The customer";
-  const toSunny = choiceForSunny(prev ? `${customer} (changed)` : customer, chosen, `${origin}/`, logo);
+  // "Open in the Agent tab" opens this request (with its choice card), not just the newest one.
+  const toSunny = choiceForSunny(prev ? `${customer} (changed)` : customer, chosen, `${origin}/?voice=${row.id}`, logo);
   const toCustomer = choiceForCustomer(properName(row.name).split(" ")[0] || "there", chosen, logo);
   const [a, b] = await Promise.all([
     sendEmail(toSunny),
