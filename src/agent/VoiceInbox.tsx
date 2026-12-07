@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VOICE_STATUSES, type VoiceRequest, type VoiceStatus, type VoiceTrip } from "../../shared/voice";
 import { api } from "../lib/api";
+import { peekVoiceLink, takeVoiceLink } from "../lib/voiceLink";
 import { VoiceFlights } from "./VoiceFlights";
 import { ChoiceCard } from "./ChoiceCard";
 import { VoiceTripBox } from "./VoiceTripBox";
@@ -39,12 +40,15 @@ export function VoiceInbox({ onOpenPlanner, onNewCount }: { onOpenPlanner: (trip
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState<string>();
+  /** True once the list has come from the server (not only from the copy kept in the browser). */
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
       const r = await api.voice.list();
       setItems(r.requests);
+      setLoaded(true);
       setError(undefined);
     } catch (e) {
       if (!quiet) setError((e as Error).message);
@@ -94,13 +98,39 @@ export function VoiceInbox({ onOpenPlanner, onNewCount }: { onOpenPlanner: (trip
   const [openId, setOpenId] = useState<string>();
   const newestId = items?.[0]?.id;
   useEffect(() => { setShowEarlier(false); setOpenId(newestId); }, [newestId]);
-  const open = items?.find((x) => x.id === openId) ?? items?.[0];
-  const earlier = items?.slice(1) ?? [];
+
+  // A link from Sunny's email (?voice=<id>) opens that request, even when it is under Earlier requests.
+  // Declared after the effect above, so it wins on the first load. Once opened, the newest-first rule applies again.
+  const [wanted, setWanted] = useState<string | null>(() => peekVoiceLink());
+  /** The linked request when it is older than the list the server sends (the latest 50): shown at the end. */
+  const [extra, setExtra] = useState<VoiceRequest | null>(null);
+  useEffect(() => {
+    if (!wanted || !items || !loaded) return;
+    takeVoiceLink(); // used up: a Refresh or a later visit opens the newest again
+    if (items.some((x) => x.id === wanted)) {
+      setOpenId(wanted);
+      setShowEarlier(wanted !== items[0]?.id);
+      setWanted(null);
+      return;
+    }
+    setWanted(null);
+    api.voice.get(wanted).then(({ request }) => {
+      detailCache.set(request.id, { v: request, key: keyOf(request) });
+      setExtra(request);
+      setOpenId(request.id);
+      setShowEarlier(true);
+    }).catch(() => setError("The request in that email link wasn't found. It may have been deleted."));
+  }, [wanted, items, loaded]);
+  const list = items && extra && !items.some((x) => x.id === extra.id) ? [...items, extra] : items;
+
+  const open = list?.find((x) => x.id === openId) ?? list?.[0];
+  const earlier = list?.slice(1) ?? [];
   const fresh = items?.filter((x) => x.status === "new").length ?? 0;
   useEffect(() => { onNewCount?.(fresh); }, [fresh, onNewCount]);
   const update = (r: VoiceRequest) => {
     detailCache.set(r.id, { v: r, key: keyOf(r) });
     setItems((xs) => xs?.map((x) => (x.id === r.id ? r : x)) ?? null);
+    setExtra((e) => (e?.id === r.id ? r : e));
   };
 
   // The open request in full (flights + recording link): loaded when it opens, and again only when it changes.
