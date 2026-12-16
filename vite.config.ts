@@ -57,9 +57,20 @@ function localApi(): Plugin {
   };
 }
 
+// Serve the standalone page before Vite's React fallback.
+function bestSigma(server: Pick<import("vite").ViteDevServer, "middlewares">) {
+  server.middlewares.use((req, _res, next) => {
+    if (req.url) req.url = req.url.replace(/^\/bestsigma\/?(?=\?|$)/, "/bestsigma.html");
+    next();
+  });
+}
+
 export default defineConfig(({ mode }) => {
   // Load .env.local (all keys, not only VITE_*) into process.env for the local API only.
   const env = loadEnv(mode, process.cwd(), "");
   for (const [k, v] of Object.entries(env)) if (process.env[k] === undefined) process.env[k] = v;
-  return { plugins: [react(), localApi()] };
+  return { plugins: [
+    react(), localApi(),
+    { name: "bestsigma", configureServer: bestSigma, configurePreviewServer: bestSigma },
+  ] };
 });
