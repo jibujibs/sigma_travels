@@ -1,4 +1,4 @@
-import type { ManageView, PaymentLink, PayRail, PayView, PnrResponse } from "../../shared/booking";
+import type { IssueKind, LinkEmailPreview, ManageView, OpenIssue, PaymentLink, PayRail, PayView, PnrHit, PnrResponse } from "../../shared/booking";
 import type { IntentResponse, PlanResponse, RecommendResponse, Recommendation, TripBrief, TripPlan } from "../../shared/types";
 import type { PriceAlert } from "../../shared/priceAlert";
 import type { VoiceCheck, VoiceRequest, VoiceStatus, VoiceTrip } from "../../shared/voice";
@@ -63,6 +63,13 @@ export const api = {
   pnr: {
     get: (pnr: string) => request<PnrResponse>("GET", `/api/pnr?${q({ pnr })}`),
     createLink: (pnr: string, rail: PayRail, email: string) => post<{ payment: PaymentLink }>("/api/paylink", { pnr, rail, email }),
+    /** Bookings by passenger name or phone number. */
+    search: (text: string) => request<{ hits: PnrHit[] }>("GET", `/api/pnr?${q({ q: text })}`),
+    /** Links customers paused with "Something is wrong". ready = false until the BR5 SQL has been run. */
+    issues: () => request<{ issues: OpenIssue[]; ready: boolean }>("GET", "/api/pnr?issues=1"),
+    /** The customer email as it will go, before Send email. */
+    emailPreview: (pnr: string) => request<{ preview: LinkEmailPreview; canEmail: boolean }>("GET", `/api/paylink?${q({ pnr })}`),
+    sendEmail: (pnr: string) => post<{ payment: PaymentLink }>("/api/paylink", { action: "send", pnr }),
     /** Write the payment to the Sabre PNR ("record") or issue the tickets ("issue"). */
     sabre: (pnr: string, action: "record" | "issue") => post<{ payment: PaymentLink }>("/api/pnr", { pnr, action }),
   },
@@ -76,6 +83,7 @@ export const api = {
     checkout: (token: string) => post<{ url: string }>("/api/pay", { action: "checkout", token }),
     confirm: (token: string, sessionId: string) => post<PayView>("/api/pay", { action: "confirm", token, sessionId }),
     demoPay: (token: string, last4: string) => post<PayView>("/api/pay", { action: "demo-pay", token, last4 }),
+    report: (token: string, kind: IssueKind, message: string) => post<PayView>("/api/pay", { action: "report", token, kind, message }),
   },
   booking: {
     find: (pnr: string, email: string) => post<ManageView>("/api/booking", { pnr, email }),

@@ -1,9 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { PayView } from "../../shared/booking";
+import { ISSUE_KINDS, type IssueKind, type PayView } from "../../shared/booking";
 import { api } from "../lib/api";
 import { Brand } from "../components/Brand";
 import { ContactFooter } from "../components/ContactFooter";
-import { day, displayName, money, PAX_TYPE, time } from "../lib/booking-format";
+import { day, displayName, isoDay, money, PAX_TYPE, time } from "../lib/booking-format";
+
+/** All five must be ticked before Pay works (BR-PNR-18). */
+const CHECKS = [
+  "Names are exactly as in the passports.",
+  "Flights, dates and times are correct.",
+  "Total amount is correct.",
+  "I have read the change and refund rules.",
+  "Email and phone number are correct.",
+];
+const SUNNY_PHONE = "214 221 3300";
 
 /** Luhn check, so a mistyped card number is caught on the demo card page. */
 function luhn(n: string): boolean {
@@ -17,13 +27,16 @@ function luhn(n: string): boolean {
 }
 
 /**
- * The page a customer opens from the payment link: review the booking, then pay.
+ * The page a customer opens from the payment link: review the booking, tick the five checks, then pay.
+ * If something is wrong they tell Sunny instead, which pauses the link (BR-PNR-21..23).
  * Stripe links go to Stripe's own Checkout page; card details never touch our site.
  */
 export function PayPage({ token }: { token: string }) {
   const [view, setView] = useState<PayView | null>(null);
   const [error, setError] = useState<string>();
-  const [agreed, setAgreed] = useState(false);
+  const [checks, setChecks] = useState<boolean[]>(CHECKS.map(() => false));
+  const [reporting, setReporting] = useState(false);
+  const agreed = checks.every(Boolean);
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState<string>();
   const [showCard, setShowCard] = useState(false);
@@ -83,6 +96,21 @@ export function PayPage({ token }: { token: string }) {
         </section>
       )}
 
+      {view && view.status === "paused" && (
+        <section className="pay-card" aria-labelledby="paused-h">
+          <p className="lbl">Booking {view.pnr}</p>
+          <h1 id="paused-h">Payment paused</h1>
+          <p className="hint">Thank you for telling us. Sunny will fix the booking and send you a new payment link. Nothing has been charged.</p>
+          {view.issue && (
+            <div className="issue-box">
+              <p className="lbl">You reported: {ISSUE_KINDS[view.issue.kind]}</p>
+              <p>{view.issue.message}</p>
+            </div>
+          )}
+          <p className="hint">In a hurry? Call Sunny on <a href={`tel:+1${SUNNY_PHONE.replace(/\D/g, "")}`}><b>{SUNNY_PHONE}</b></a>.</p>
+        </section>
+      )}
+
       {view && view.status === "expired" && (
         <section className="pay-card"><h1>This link has expired</h1><p className="hint">Ask your travel agent for a new payment link for booking <b className="mono">{view.pnr}</b>.</p></section>
       )}
@@ -94,15 +122,30 @@ export function PayPage({ token }: { token: string }) {
           {cancelled && <p className="note" role="status">Payment was cancelled. Nothing was charged. You can try again below.</p>}
           <Itinerary view={view} />
           <div className="pay-total"><span>Total to pay</span><b className="mono">{money(view.fare.total, view.fare.currency)}</b></div>
+          <p className="hint pay-by">Please pay by <b>{isoDay(view.payBy)}</b>. After that this link stops working.</p>
 
-          {!showCard ? (
+          {reporting ? (
+            <ReportForm view={view} token={token} onCancel={() => setReporting(false)} onSent={(v) => { setView(v); setReporting(false); }} />
+          ) : !showCard ? (
             <>
-              <label className="agree"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> I have checked the passenger names, flights and amount.</label>
+              <fieldset className="checks">
+                <legend>Before you pay, please check</legend>
+                {CHECKS.map((c, i) => (
+                  <label key={c} className="agree">
+                    <input type="checkbox" checked={checks[i]} onChange={(e) => setChecks((x) => x.map((v, j) => (j === i ? e.target.checked : v)))} /> {c}
+                  </label>
+                ))}
+                <p className="hint small" aria-live="polite">{checks.filter(Boolean).length} of {CHECKS.length} checked{agreed ? "" : " · tick all five to pay"}</p>
+              </fieldset>
               <button className="btn solid big wide" disabled={!agreed || busy} onClick={pay}>
                 {busy ? "Opening secure payment…" : `Pay ${money(view.fare.total, view.fare.currency)}`}
               </button>
               {payError && <p className="err-text" role="alert">{payError}</p>}
               <p className="fine">{view.stripe ? "You'll pay on Stripe's secure page. Sigma Travels never sees your card details." : "Demo payment page. No money is taken."}</p>
+              <div className="wrong-row">
+                <span>Is a name, flight, amount or contact detail wrong?</span>
+                <button className="btn" onClick={() => setReporting(true)}>Something is wrong</button>
+              </div>
             </>
           ) : (
             <DemoCard view={view} token={token} onPaid={setView} />
@@ -134,10 +177,20 @@ function Itinerary({ view, compact }: { view: PayView; compact?: boolean }) {
         ))}
       </ol>
       {!compact && (
-        <dl className="fare">
-          <div><dt>Base fare</dt><dd className="mono">{money(view.fare.base, view.fare.currency)}</dd></div>
-          <div><dt>Taxes and fees</dt><dd className="mono">{money(view.fare.taxes, view.fare.currency)}</dd></div>
-        </dl>
+        <>
+          <dl className="fare">
+            <div><dt>Base fare</dt><dd className="mono">{money(view.fare.base, view.fare.currency)}</dd></div>
+            <div><dt>Taxes and fees</dt><dd className="mono">{money(view.fare.taxes, view.fare.currency)}</dd></div>
+          </dl>
+          <h2>Change and refund rules</h2>
+          <p className="rules">{view.fareRules}</p>
+          <h2>Contact details</h2>
+          <dl className="fare contact">
+            <div><dt>Your email</dt><dd>{view.contact.email}</dd></div>
+            <div><dt>Your phone</dt><dd>{view.contact.phone}</dd></div>
+            <div><dt>Your travel agent</dt><dd>Sunny · <a href={`tel:+1${SUNNY_PHONE.replace(/\D/g, "")}`}>{SUNNY_PHONE}</a></dd></div>
+          </dl>
+        </>
       )}
     </div>
   );
@@ -187,6 +240,50 @@ function DemoCard({ view, token, onPaid }: { view: PayView; token: string; onPai
       {err && <p className="err-text" role="alert">{err}</p>}
       <button className="btn solid big wide" type="submit" disabled={busy}>{busy ? "Processing…" : `Pay ${money(view.fare.total, view.fare.currency)}`}</button>
       <p className="fine">Demo only: no money is taken and the card number is not stored.</p>
+    </form>
+  );
+}
+
+/** "Something is wrong": what, and the correction. Sending pauses the link (BR-PNR-21..23). */
+function ReportForm({ view, token, onCancel, onSent }: { view: PayView; token: string; onCancel: () => void; onSent: (v: PayView) => void }) {
+  const [kind, setKind] = useState<IssueKind>();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string>();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!kind) return setErr("Choose what is wrong.");
+    if (message.trim().length < 3) return setErr("Tell Sunny what should be changed.");
+    setBusy(true);
+    setErr(undefined);
+    try {
+      onSent(await api.pay.report(token, kind, message.trim()));
+    } catch (e2) {
+      setErr((e2 as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="report-form" onSubmit={submit} noValidate>
+      <h2 id="rep-h">What is wrong?</h2>
+      <div className="kinds" role="radiogroup" aria-labelledby="rep-h">
+        {(Object.keys(ISSUE_KINDS) as IssueKind[]).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={kind === k} className="chip pick" onClick={() => setKind(k)}>{ISSUE_KINDS[k]}</button>
+        ))}
+      </div>
+      <div className="field">
+        <label className="lbl" htmlFor="rep-msg">The correction</label>
+        <textarea id="rep-msg" rows={4} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)}
+          placeholder={kind === "name" ? "e.g. The second name should be ARJUN BIJU, as in the passport." : "Tell Sunny what should be changed."} />
+      </div>
+      {err && <p className="err-text" role="alert">{err}</p>}
+      <p className="hint small">When you send this, the payment link for booking {view.pnr} is paused, so it can't be paid by mistake. Sunny will fix the booking and send you a new link.</p>
+      <div className="report-actions">
+        <button className="btn" type="button" onClick={onCancel} disabled={busy}>Back to payment</button>
+        <button className="btn solid big" type="submit" disabled={busy}>{busy ? "Sending…" : "Send to Sunny"}</button>
+      </div>
     </form>
   );
 }

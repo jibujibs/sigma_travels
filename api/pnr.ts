@@ -1,17 +1,50 @@
 import { z } from "zod";
 import { requireUser } from "../server/auth.js";
 import { handle, HttpError, json, parseBody } from "../server/http.js";
-import { originOf, toPaymentLink } from "../server/payments.js";
-import { getBooking, sabreMode } from "../server/sabre.js";
+import { issueOf, originOf, toPaymentLink } from "../server/payments.js";
+import { getBooking, sabreMode, searchBookings } from "../server/sabre.js";
 import { syncPaymentToSabre, ticketBooking } from "../server/sabre-sync.js";
 import { stripeReady } from "../server/stripe.js";
-import { latestPaymentLink } from "../server/supabase.js";
-import type { PnrResponse } from "../shared/booking.js";
+import { latestPaymentLink, pausedPaymentLinks } from "../server/supabase.js";
+import type { OpenIssue, PnrHit, PnrResponse } from "../shared/booking.js";
 
-/** GET /api/pnr?pnr=SGM7QX → the booking from Sabre (or a sample PNR) plus its latest payment link. Agents only. */
+/**
+ * GET /api/pnr?pnr=SGM7QX     → the booking from Sabre (or a sample PNR) plus its latest payment link.
+ * GET /api/pnr?q=aiswarya     → bookings by passenger name or phone number (BR-PNR-03).
+ * GET /api/pnr?issues=1       → payment links the customer paused with "Something is wrong" (BR-PNR-24).
+ * Agents only.
+ */
 export const GET = handle(async (request) => {
   await requireUser(request);
-  const pnr = (new URL(request.url).searchParams.get("pnr") ?? "").trim().toUpperCase();
+  const params = new URL(request.url).searchParams;
+
+  if (params.get("issues") === "1") {
+    let rows: Awaited<ReturnType<typeof pausedPaymentLinks>> = [];
+    try { rows = await pausedPaymentLinks(); }
+    catch { return json({ issues: [], ready: false }); } // supabase/payment_links_br5.sql not run yet
+    const issues: OpenIssue[] = rows.flatMap((r) => {
+      const issue = issueOf(r);
+      return issue ? [{ pnr: r.pnr, customerEmail: r.customer_email, amount: Number(r.amount), currency: r.currency, issue }] : [];
+    });
+    return json({ issues, ready: true });
+  }
+
+  const q = params.get("q");
+  if (q !== null) {
+    const query = q.trim().slice(0, 60);
+    if (query.replace(/[^\p{L}\d]/gu, "").length < 2) throw new HttpError(400, "Type at least 2 letters of a name, or 6 digits of a phone number.");
+    const hits: PnrHit[] = (await searchBookings(query)).map((b) => ({
+      pnr: b.pnr,
+      passengers: b.passengers.map((p) => p.name),
+      route: [b.segments[0]?.from, ...b.segments.map((s) => s.to)].filter(Boolean).join(" → "),
+      depart: b.segments[0]?.depart ?? "",
+      phone: b.contact.phone,
+      paidInSabre: b.paidInSabre,
+    }));
+    return json({ hits });
+  }
+
+  const pnr = (params.get("pnr") ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(pnr)) throw new HttpError(400, "Enter the 6-character PNR (record locator), e.g. SGM7QX.");
   const { booking, source } = await getBooking(pnr);
   let row = await latestPaymentLink(pnr);

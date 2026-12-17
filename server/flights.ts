@@ -1,16 +1,19 @@
 import type { FlightLeg, FlightOption, FlightQuery, FlightSearch } from "../shared/flights.js";
 import { HttpError } from "./http.js";
 import { countryOfAirport, currencyForAirport } from "../shared/currency.js";
+import { duffelConfigured, duffelReturns, duffelSearch, isDuffelToken } from "./duffel.js";
 
 /**
- * Google Flights results through SerpApi (https://serpapi.com/google-flights-api).
- * The key (SERPAPI_API_KEY) is read on the server only; each call uses one search from the SerpApi plan.
+ * Flight search for voice requests. Duffel when DUFFEL_ACCESS_TOKEN is set (BR-VB-10, server/duffel.ts);
+ * otherwise Google Flights results through SerpApi (https://serpapi.com/google-flights-api), as before.
+ * Keys are read on the server only; each SerpApi call uses one search from the SerpApi plan (250 a month).
  */
 const ENDPOINT = "https://serpapi.com/search.json";
 const CLASS: Record<FlightQuery["cabin"], string> = { Economy: "1", "Premium economy": "2", Business: "3", First: "4" };
 const STOPS: Record<FlightQuery["stops"], string> = { any: "0", nonstop: "1", "1": "2" };
 
-export const flightsConfigured = () => Boolean(process.env.SERPAPI_API_KEY?.trim());
+const serpConfigured = () => Boolean(process.env.SERPAPI_API_KEY?.trim());
+export const flightsConfigured = () => duffelConfigured() || serpConfigured();
 
 function params(q: FlightQuery): Record<string, string> {
   return {
@@ -102,6 +105,7 @@ function toList(body: RawResponse): FlightOption[] {
 }
 
 export async function searchFlights(q: FlightQuery, auto = false): Promise<FlightSearch> {
+  if (duffelConfigured()) return duffelSearch(q, auto);
   const body = await call(params(q));
   const range = body.price_insights?.typical_price_range;
   return {
@@ -113,12 +117,14 @@ export async function searchFlights(q: FlightQuery, auto = false): Promise<Fligh
     typical: Array.isArray(range) && range.length === 2 ? [num(range[0]), num(range[1])] : null,
     ...(auto ? { auto: true } : {}),
     currency: currencyForAirport(q.from),
+    source: "google",
   };
 }
 
 /** Return flights that go with one outbound flight of a return-trip search (prices are for the whole round trip). */
 export async function returnFlights(q: FlightQuery, departureToken: string): Promise<FlightOption[]> {
   if (!q.return) throw new HttpError(400, "This search is one way, so there are no return flights.");
+  if (isDuffelToken(departureToken)) return duffelReturns(departureToken);
   const body = await call({ ...params(q), departure_token: departureToken });
   return toList(body);
 }

@@ -391,6 +391,47 @@ dl.fare .total dt{color:var(--ink)}
 .card-form .lbl{margin:0}
 .card-form .field input{min-width:0;width:100%;font-size:16px}
 .card-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* BR5: pay page checks, rules, "Something is wrong" */
+.pay-by{margin:-6px 0 0}
+.checks{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0;display:grid;gap:9px;background:var(--bg)}
+.checks legend{font-weight:700;padding:0 6px;font-size:15px}
+.checks .hint{margin:2px 0 0}
+.rules{margin:0;font-size:15px;line-height:1.5}
+dl.fare.contact dd{overflow-wrap:anywhere}
+.pay-card a[href^="tel:"]{color:var(--teal);font-weight:600;text-decoration:none}
+.wrong-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border-top:1px dashed var(--line);padding-top:14px;font-size:14.5px;color:var(--muted)}
+.report-form{display:grid;gap:12px;border-top:1px dashed var(--line);padding-top:14px}
+.report-form h2{margin:0}
+.report-form .kinds{display:flex;flex-wrap:wrap;gap:8px}
+.chip.pick[aria-checked="true"]{background:var(--teal-soft);color:var(--ink);border-color:var(--teal)}
+.chip.pick[aria-checked="true"]::before{content:"✓ ";color:var(--teal);font-weight:700}
+.report-form textarea{width:100%;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.45;resize:vertical}
+.report-form .hint{margin:0}
+.report-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.issue-box{border:1px solid var(--line);border-left:4px solid var(--sand);border-radius:12px;padding:10px 14px;background:var(--sand-soft);display:grid;gap:4px}
+.issue-box p{margin:0;overflow-wrap:anywhere} .issue-box .lbl{color:var(--sand);font-weight:700}
+/* BR5: agent desk search results, reported problems, email preview */
+.pnr-row input.find{font-size:20px;letter-spacing:.02em;text-transform:none}
+.hits,.issues{display:grid;gap:8px;max-width:760px}
+.hits .lbl,.issues .lbl{margin:0;display:flex;align-items:center;gap:8px}
+.issues{border-top:1px dashed var(--line);padding-top:16px}
+.hit-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hit{width:100%;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+.hit:hover{border-color:var(--teal)}
+.hit b.mono{grid-row:span 2;font-size:18px;letter-spacing:.08em;align-self:center}
+.hit span{min-width:0;overflow-wrap:anywhere}
+.issue-hit{border-left:4px solid var(--sand)}
+.issue-card{border-color:var(--sand)}
+.mail-dialog{border:0;border-radius:18px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--surface);color:var(--ink)}
+.mail-dialog::backdrop{background:rgba(43,26,20,.45)}
+.mail-wrap{display:grid;gap:12px;padding:18px}
+.mail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mail-head h2{margin:0;font-size:20px}
+.mail-meta{margin:0;display:grid;gap:4px;font-size:14px}
+.mail-meta div{display:grid;grid-template-columns:72px 1fr;gap:8px}
+.mail-meta dt{color:var(--muted)} .mail-meta dd{margin:0;overflow-wrap:anywhere}
+.mail-frame{width:100%;height:min(560px,55dvh);border:1px solid var(--line);border-radius:12px;background:#f4ebe1}
+.mail-foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .desk,.desk-hero,.pnr-form,.desk-grid{min-width:0}
 .pnr-row input::placeholder{text-transform:none;letter-spacing:.02em;font-size:18px;color:var(--muted)}
 @media (max-width:640px){.pnr-row input{font-size:20px;letter-spacing:.12em}.desk-hero,.pnr-card,.side-card{padding:18px}}

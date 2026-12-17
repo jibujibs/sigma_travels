@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { money } from "../../shared/currency";
 import {
-  autoSearchBlockers, CABIN_OPTIONS, currencyOf, dayShift, hm, queryFromTrip, SHORTLIST_MAX, topThree,
+  autoSearchBlockers, CABIN_OPTIONS, currencyOf, dayShift, hm, queryFromTrip, SHORTLIST_MAX, sourceName, topThree,
   timeOnly, travellers, niceTime, type FlightOption, type FlightQuery, type ShortlistItem,
 } from "../../shared/flights";
 import type { VoiceRequest } from "../../shared/voice";
@@ -46,7 +46,7 @@ const sorters: Record<Sort, (a: FlightOption, b: FlightOption) => number> = {
 
 /**
  * Real flights for one voice message (phase C): a search form filled from the trip (Sunny can change
- * everything), Google Flights results to sort and filter, and Sunny's shortlist to copy for the customer.
+ * everything), flight results (Duffel, or Google Flights) to sort and filter, and Sunny's shortlist to copy for the customer.
  */
 export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: VoiceRequest) => void }) {
   const today = todayIso();
@@ -218,7 +218,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
   return (
     <section className="vf-box" aria-label={`Flights for ${v.name}`}>
       {!v.flightsSaved && <p className="note small">Search results and Sunny's options aren't kept yet: run <code>alter table public.voice_requests add column if not exists flights jsonb;</code> in the Supabase SQL Editor.</p>}
-      {!search && v.searching && <p className="vf-finding" role="status"><span className="spin" aria-hidden="true" /> Finding flights on Google Flights… the Top 3 will appear here by itself.</p>}
+      {!search && v.searching && <p className="vf-finding" role="status"><span className="spin" aria-hidden="true" /> Finding flights… the Top 3 will appear here by itself.</p>}
       {!search && blockers.length > 0 && <p className="vt-missing" role="note">⚠ Not searched yet. Confirm with the customer: {blockers.join(", ")}. Then fill in below and press Search.</p>}
       {!search && v.flights?.note && <p className="warn-text small">{v.flights.note}</p>}
 
@@ -229,7 +229,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
             <button type="button" aria-pressed={!oneWay} onClick={() => setOneWay(false)}>Round trip</button>
             <button type="button" aria-pressed={oneWay} onClick={() => setOneWay(true)}>One way</button>
           </div>
-          <span className="hint small">{search ? "Change anything and Search again · each search uses 1 of the month's SerpApi searches" : "Filled in from the message · change anything and Search"}</span>
+          <span className="hint small">{search ? (search.source === "duffel" ? "Change anything and Search again" : "Change anything and Search again · each search uses 1 of the month's SerpApi searches") : "Filled in from the message · change anything and Search"}</span>
         </div>
         <div className="vf-bar-row">
           <div className="vf-cell field"><label className="lbl" htmlFor={id("from")}>Leaving from</label>
@@ -278,7 +278,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
             <span className="hint small"> · searched {new Date(search.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
           </p>
 
-          {all.length === 0 ? <p className="note">Google Flights found no flights for these details. Try another date, airport or Stops: Any.</p> : (
+          {all.length === 0 ? <p className="note">{sourceName(search)} found no flights for these details. Try another date, airport or Stops: Any.</p> : (
             <div className="vf-res">
               <aside className="vf-filters" aria-label="Filter flights">
                 <fieldset><legend>Stops</legend>
@@ -303,7 +303,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
 
               <div className="vf-main">
                 <div className="vf-main-head">
-                  <h4><b>{filtersOn ? `${shown.length} of ${all.length}` : all.length} flights</b> <span className="hint small">Google Flights · prices per person, total for {travellers(search.query)} below{roundTrip ? " · whole return trip" : ""}</span></h4>
+                  <h4><b>{filtersOn ? `${shown.length} of ${all.length}` : all.length} flights</b> <span className="hint small">{sourceName(search)} · prices per person, total for {travellers(search.query)} below{roundTrip ? " · whole return trip" : ""}</span></h4>
                   <label className="vf-sortby"><span className="lbl">Sort by</span>
                     <select value={sort} onChange={(e) => { setSort(e.target.value as Sort); setShowAll(false); }}>
                       <option value="best">Recommended</option><option value="price">Cheapest</option><option value="duration">Fastest</option><option value="depart">Departure time</option>
@@ -365,7 +365,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
                   </>
                 )}
                 {full && <p className="hint small">Sunny's list is full ({SHORTLIST_MAX}). Remove one to add another.</p>}
-                {search.googleUrl && <p className="small"><a href={search.googleUrl} target="_blank" rel="noreferrer">Open this search in Google Flights ↗</a></p>}
+                {search.googleUrl && <p className="small"><a href={search.googleUrl} target="_blank" rel="noreferrer">{search.source === "duffel" ? "Compare on Google Flights ↗" : "Open this search in Google Flights ↗"}</a></p>}
               </div>
             </div>
           )}

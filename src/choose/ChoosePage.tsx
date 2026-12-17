@@ -141,7 +141,7 @@ export function ChoosePage({ token }: { token: string }) {
                 </label>
               ))}
             </div>
-            <p className="fine">Prices are the total for all travellers, from Google Flights when Sunny sent them, and can change until the tickets are issued.</p>
+            <p className="fine">Prices are the total for all travellers, as found online when Sunny sent them, and can change until the tickets are issued.</p>
           </section>
 
           <section className="pay-card" aria-labelledby="ch-t">

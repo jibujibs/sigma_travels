@@ -1,6 +1,6 @@
 import type { Booking, Ticket } from "../shared/booking.js";
 import { HttpError } from "./http.js";
-import { getSampleBooking, SAMPLE_PNRS } from "./sabre-mock.js";
+import { getSampleBooking, SAMPLE_PNRS, searchSampleBookings } from "./sabre-mock.js";
 
 /**
  * Sabre access point for the booking & payment flow.
@@ -27,6 +27,15 @@ export async function getBooking(pnr: string): Promise<{ booking: Booking; sourc
   const booking = await getSampleBooking(pnr);
   if (!booking) throw new HttpError(404, `PNR ${pnr} wasn't found. Sample PNRs for the demo: ${SAMPLE_PNRS.join(", ")}.`);
   return { booking, source: "sample" };
+}
+
+/**
+ * Find bookings by passenger name or phone number (BR-PNR-03). Live: Sabre's Search Booking
+ * (by name / phone in the agency's PCC) once credentials exist. Demo: the sample PNRs.
+ */
+export async function searchBookings(query: string): Promise<Booking[]> {
+  if (sabreMode() === "live") throw notConnected("booking search");
+  return searchSampleBookings(query);
 }
 
 /** "24OCT26" — the date style Sabre uses in remarks. */

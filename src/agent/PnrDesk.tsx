@@ -1,36 +1,32 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { PaymentLink, PayRail, PnrResponse } from "../../shared/booking";
+import { ISSUE_KINDS, type LinkEmailPreview, type OpenIssue, type PaymentLink, type PayRail, type PnrHit, type PnrResponse } from "../../shared/booking";
 import { api } from "../lib/api";
-import { day, dayTime, daysUntil, displayName, money, PAX_TYPE, STATUS_WORD, time } from "../lib/booking-format";
+import { day, dayTime, daysUntil, displayName, isoDay, money, PAX_TYPE, STATUS_WORD, time } from "../lib/booking-format";
+import { takePnrLink } from "../lib/voiceLink";
 
 const SAMPLES = ["SGM7QX", "TRV4LM", "SFO2NY", "PAID01"];
 
-const CHECKLIST = [
-  "Passenger names match the passports (spelling, order, title)",
-  "Flights, dates and times confirmed with the traveller",
-  "Fare and total amount agreed with the traveller",
-  "Change and refund rules explained to the traveller",
-  "Ticketing deadline leaves enough time to pay",
-  "Customer email and phone number are correct",
-];
+const STEPS = ["Find booking", "Payment link", "Email customer", "Customer pays", "Ticket issued"];
 
-const STEPS = ["Find PNR", "Verify itinerary", "Checklist", "Payment link", "Customer pays", "Ticket issued"];
+const isPnr = (v: string) => /^[A-Z0-9]{6}$/.test(v);
 
 interface Props {
   agentName: string;
 }
 
 /**
- * Agent flow for collecting payment on a Sabre booking:
- * PNR → retrieve → verify itinerary → checklist → choose Stripe or Sabre → payment link → customer pays.
+ * Agent flow for collecting payment on a Sabre booking (Feature 1):
+ * find the PNR (or search by name / phone) → choose Stripe or Sabre → payment link → preview the email
+ * → Send email → the customer checks and pays (or reports a mistake) → record in Sabre → ticket.
+ * Sunny has already checked the booking in Sabre, so there is no checklist here (BR-PNR-04).
  */
 export function PnrDesk({ agentName }: Props) {
-  const [pnr, setPnr] = useState("");
+  void agentName;
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [hits, setHits] = useState<PnrHit[] | null>(null);
   const [data, setData] = useState<PnrResponse | null>(null);
-  const [verified, setVerified] = useState(false);
-  const [checks, setChecks] = useState<boolean[]>(CHECKLIST.map(() => false));
   const [rail, setRail] = useState<PayRail>("stripe");
   const [email, setEmail] = useState("");
   const [creating, setCreating] = useState(false);
@@ -38,42 +34,82 @@ export function PnrDesk({ agentName }: Props) {
   const [copied, setCopied] = useState(false);
   const [sabreBusy, setSabreBusy] = useState<"record" | "issue">();
   const [sabreError, setSabreError] = useState<string>();
+  const [issues, setIssues] = useState<OpenIssue[]>([]);
   // "Make a new link" hides the current link (by URL) so a late status check can't bring it back.
   const [dismissed, setDismissed] = useState<string>();
   const resultRef = useRef<HTMLDivElement>(null);
 
   const payment = data?.payment ?? null;
-  const allChecked = checks.every(Boolean);
   const paid = !!data && (data.booking.paidInSabre || payment?.status === "paid");
-  const activeLink = payment && payment.status === "sent" && payment.url !== dismissed ? payment : null;
+  const current = payment && payment.url !== dismissed ? payment : null;
+  const activeLink = current?.status === "sent" ? current : null;
+  const pausedLink = current?.status === "paused" ? current : null;
   const ticketed = !!payment?.ticketedAt;
-  const step = !data ? 0 : ticketed ? 6 : paid ? 5 : activeLink ? 4 : !verified ? 1 : !allChecked ? 2 : 3;
+  const step = !data ? 0 : ticketed ? 5 : paid ? 4 : activeLink?.emailedAt ? 3 : activeLink ? 2 : 1;
 
-  async function search(code: string, e?: FormEvent) {
-    e?.preventDefault();
-    const v = code.trim().toUpperCase();
-    setPnr(v);
-    if (!/^[A-Z0-9]{6}$/.test(v)) { setError("Enter the 6-character PNR (record locator), e.g. SGM7QX."); return; }
+  /** Problems customers reported from the payment page. */
+  async function loadIssues() {
+    try { setIssues((await api.pnr.issues()).issues); } catch { /* keep the last list */ }
+  }
+  useEffect(() => {
+    void loadIssues();
+    const id = window.setInterval(loadIssues, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  async function open(code: string) {
     setLoading(true);
     setError(undefined);
     setLinkError(undefined);
     setDismissed(undefined);
     setSabreError(undefined);
     try {
-      const r = await api.pnr.get(v);
+      const r = await api.pnr.get(code);
       setData(r);
-      setVerified(false);
-      setChecks(CHECKLIST.map(() => false));
+      setHits(null);
       setRail(r.stripeReady ? "stripe" : "sabre");
-      setEmail(r.booking.contact.email);
+      setEmail(r.payment?.customerEmail ?? r.booking.contact.email);
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+      return true;
     } catch (err) {
       setData(null);
+      setError((err as Error).message);
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /** A PNR opens the booking; a name or phone number lists the bookings that match (BR-PNR-03). */
+  async function search(text: string, e?: FormEvent) {
+    e?.preventDefault();
+    const v = text.trim();
+    setQuery(v);
+    if (!v) { setError("Type a PNR, a passenger name or a phone number."); return; }
+    const code = v.toUpperCase();
+    // Six letters/digits may be a PNR or a name ("SANJAY"): try the PNR first, then search names.
+    if (isPnr(code) && (await open(code))) return;
+    if (isPnr(code) && /\d/.test(code) && !/^\d+$/.test(code)) return; // a PNR that wasn't found: keep its message
+    setLoading(true);
+    setError(undefined);
+    try {
+      const r = await api.pnr.search(v);
+      setData(null);
+      setHits(r.hits);
+      if (r.hits.length === 1) await open(r.hits[0].pnr);
+    } catch (err) {
+      setHits(null);
       setError((err as Error).message);
     } finally {
       setLoading(false);
     }
   }
+
+  // A link in Sunny's email (?pnr=…) opens that booking.
+  useEffect(() => {
+    const pnr = takePnrLink();
+    if (pnr) { setQuery(pnr); void open(pnr); }
+  }, []);
 
   async function createLink() {
     if (!data) return;
@@ -82,6 +118,7 @@ export function PnrDesk({ agentName }: Props) {
     try {
       const r = await api.pnr.createLink(data.booking.pnr, rail, email);
       setData({ ...data, payment: r.payment });
+      void loadIssues(); // a new link replaces a paused one
     } catch (err) {
       setLinkError((err as Error).message);
     } finally {
@@ -104,7 +141,7 @@ export function PnrDesk({ agentName }: Props) {
     }
   }
 
-  // While the customer has the link, check every few seconds whether they have paid.
+  // While the customer has the link, check every few seconds whether they have paid (or reported a problem).
   const waitingFor = activeLink ? data?.booking.pnr : undefined;
   useEffect(() => {
     if (!waitingFor) return;
@@ -114,6 +151,7 @@ export function PnrDesk({ agentName }: Props) {
         const r = await api.pnr.get(waitingFor);
         // Ignore an answer that arrives after the agent moved on (new link, other PNR).
         if (!stopped) setData((d) => (d && d.booking.pnr === waitingFor ? { ...d, payment: r.payment } : d));
+        if (!stopped && r.payment?.status === "paused") void loadIssues();
       } catch { /* keep the last known state */ }
     }, 4000);
     return () => { stopped = true; window.clearInterval(id); };
@@ -125,7 +163,6 @@ export function PnrDesk({ agentName }: Props) {
   }
 
   const b = data?.booking;
-  const lead = b ? displayName(b.passengers[0].name).replace(/\s*\(.*\)$/, "").split(" ")[0] : "";
 
   return (
     <div className="desk">
@@ -133,7 +170,7 @@ export function PnrDesk({ agentName }: Props) {
         <div>
           <p className="eyebrow">Agent desk · Sabre bookings</p>
           <h1 id="desk-h">Collect payment for a Sabre booking</h1>
-          <p className="hint">Enter the PNR you created in Sabre. Check the itinerary with the traveller, then send them a secure payment link. You never handle their card.</p>
+          <p className="hint">Find the booking you made in Sabre, create a secure payment link and email it with the itinerary. The customer checks every detail and pays by card. You never handle their card.</p>
         </div>
         <ol className="stepper" aria-label="Progress">
           {STEPS.map((s, i) => (
@@ -142,12 +179,12 @@ export function PnrDesk({ agentName }: Props) {
             </li>
           ))}
         </ol>
-        <form className="pnr-form" onSubmit={(e) => search(pnr, e)}>
-          <label className="lbl" htmlFor="pnr">PNR · record locator</label>
+        <form className="pnr-form" onSubmit={(e) => search(query, e)}>
+          <label className="lbl" htmlFor="pnr">PNR, passenger name or phone number</label>
           <div className="pnr-row">
-            <input id="pnr" className={`mono${error ? " invalid" : ""}`} value={pnr} maxLength={6} autoComplete="off" spellCheck={false}
-              placeholder="e.g. SGM7QX" aria-invalid={!!error} aria-describedby={error ? "pnr-err" : "pnr-hint"}
-              onChange={(e) => setPnr(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+            <input id="pnr" className={`find${error ? " invalid" : ""}`} value={query} maxLength={60} autoComplete="off" spellCheck={false}
+              placeholder="SGM7QX · Aiswarya Biju · 98470 12345" aria-invalid={!!error} aria-describedby={error ? "pnr-err" : "pnr-hint"}
+              onChange={(e) => setQuery(e.target.value)} />
             <button className="btn solid big" type="submit" disabled={loading}>{loading ? "Searching…" : "Search"}</button>
           </div>
           {error && <p className="err-text" id="pnr-err" role="alert">{error}</p>}
@@ -155,6 +192,44 @@ export function PnrDesk({ agentName }: Props) {
             {SAMPLES.map((s) => <button key={s} type="button" className="chip mono" onClick={() => search(s)}>{s}</button>)}
           </p>
         </form>
+
+        {hits && hits.length !== 1 && (
+          <div className="hits" aria-live="polite">
+            {hits.length === 0 ? <p className="note">No booking matches “{query}”. Check the spelling, or search by PNR.</p> : (
+              <>
+                <p className="lbl">{hits.length} bookings match “{query}”</p>
+                <ul className="hit-list">
+                  {hits.map((h) => (
+                    <li key={h.pnr}>
+                      <button type="button" className="hit" onClick={() => { setQuery(h.pnr); void open(h.pnr); }}>
+                        <b className="mono">{h.pnr}</b>
+                        <span>{h.passengers.map((n) => displayName(n)).join(", ")}</span>
+                        <span className="muted small">{h.route} · {h.depart ? dayTime(h.depart) : ""} · {h.phone}{h.paidInSabre ? " · paid" : ""}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+
+        {issues.length > 0 && (
+          <div className="issues" role="region" aria-label="Problems reported by customers">
+            <p className="lbl"><span className="badge warn">{issues.length}</span> Customer{issues.length > 1 ? "s" : ""} reported a problem · payment paused</p>
+            <ul className="hit-list">
+              {issues.map((i) => (
+                <li key={i.pnr}>
+                  <button type="button" className="hit issue-hit" onClick={() => { setQuery(i.pnr); void open(i.pnr); }}>
+                    <b className="mono">{i.pnr}</b>
+                    <span><b>{ISSUE_KINDS[i.issue.kind]}:</b> {i.issue.message}</span>
+                    <span className="muted small">{i.customerEmail} · {new Date(i.issue.at).toLocaleString()}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       {b && data && (
@@ -168,7 +243,7 @@ export function PnrDesk({ agentName }: Props) {
                 <p className="hint">Created {dayTime(b.createdAt)} · {data.source === "sample" ? "Sample booking (Sabre access pending)" : "Live from Sabre"}</p>
               </div>
               <div className="badges">
-                {paid ? <span className="badge ok">Paid</span> : <span className="badge warn">Payment due</span>}
+                {paid ? <span className="badge ok">Paid</span> : pausedLink ? <span className="badge warn">Customer reported a problem</span> : <span className="badge warn">Payment due</span>}
                 <span className={`badge ${daysUntil(b.ticketingDeadline) <= 2 ? "warn" : ""}`}>Ticket by {dayTime(b.ticketingDeadline)}</span>
               </div>
             </header>
@@ -204,14 +279,6 @@ export function PnrDesk({ agentName }: Props) {
             </dl>
             <p className="hint"><b>Fare rules:</b> {b.fareRules}</p>
             <p className="hint"><b>Contact:</b> {b.contact.email} · {b.contact.phone}</p>
-
-            {!paid && !activeLink && (
-              <div className="verify">
-                <button className={`btn ${verified ? "" : "solid"}`} onClick={() => setVerified((v) => !v)} aria-pressed={verified}>
-                  {verified ? "✓ Itinerary verified with the traveller" : "I've verified this itinerary with the traveller"}
-                </button>
-              </div>
-            )}
           </section>
 
           {/* ---------- actions ---------- */}
@@ -223,46 +290,33 @@ export function PnrDesk({ agentName }: Props) {
               </section>
             ) : payment?.status === "paid" ? (
               <PaidCard payment={payment} demo={data.sabreMode !== "live"} busy={sabreBusy} error={sabreError} onAction={sabreAction} />
+            ) : pausedLink ? (
+              <IssueCard payment={pausedLink} onNew={() => setDismissed(pausedLink.url)} />
             ) : activeLink ? (
-              <LinkCard payment={activeLink} agentName={agentName} lead={lead} copied={copied} onCopy={copy}
-                onNew={() => setDismissed(activeLink.url)} />
+              <LinkCard payment={activeLink} copied={copied} onCopy={copy} onNew={() => setDismissed(activeLink.url)}
+                onSent={(p) => setData((d) => (d && d.booking.pnr === p.pnr ? { ...d, payment: p } : d))} />
             ) : (
-              <>
-                <section className={`side-card${verified ? "" : " locked"}`} aria-labelledby="chk-h">
-                  <h2 id="chk-h">Checklist</h2>
-                  {!verified && <p className="hint">Verify the itinerary first.</p>}
-                  <ul className="checklist">
-                    {CHECKLIST.map((c, i) => (
-                      <li key={c}>
-                        <label><input type="checkbox" disabled={!verified} checked={checks[i]}
-                          onChange={(e) => setChecks((x) => x.map((v, j) => (j === i ? e.target.checked : v)))} /> {c}</label>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="hint">{checks.filter(Boolean).length} of {CHECKLIST.length} done</p>
-                </section>
-
-                <section className={`side-card${verified && allChecked ? "" : " locked"}`} aria-labelledby="pay-h">
-                  <h2 id="pay-h">Payment link</h2>
-                  <div className="rails" role="radiogroup" aria-label="Payment option">
-                    <button type="button" role="radio" aria-checked={rail === "stripe"} className="rail" disabled={!verified || !allChecked} onClick={() => setRail("stripe")}>
-                      <b>Stripe</b><span>Card payment on Stripe's secure page. Lower fees.{data.stripeReady ? "" : " Stripe key not set: demo card page."}</span>
-                    </button>
-                    <button type="button" role="radio" aria-checked={rail === "sabre"} className="rail" disabled={!verified || !allChecked} onClick={() => setRail("sabre")}>
-                      <b>Sabre</b><span>Sabre payment. Simulated until Sabre API access is set up.</span>
-                    </button>
-                  </div>
-                  <div className="field">
-                    <label className="lbl" htmlFor="cust-email">Send to (customer email)</label>
-                    <input id="cust-email" type="email" value={email} disabled={!verified || !allChecked} onChange={(e) => setEmail(e.target.value)} />
-                  </div>
-                  <p className="amount-line">Amount <b className="mono">{money(b.fare.total, b.fare.currency)}</b></p>
-                  <button className="btn solid big wide" disabled={!verified || !allChecked || creating || !/^\S+@\S+\.\S+$/.test(email)} onClick={createLink}>
-                    {creating ? "Creating link…" : "Generate payment link"}
+              <section className="side-card" aria-labelledby="pay-h">
+                <h2 id="pay-h">Payment link</h2>
+                <div className="rails" role="radiogroup" aria-label="Payment option">
+                  <button type="button" role="radio" aria-checked={rail === "stripe"} className="rail" onClick={() => setRail("stripe")}>
+                    <b>Stripe</b><span>Card payment on Stripe's secure page. Lower fees.{data.stripeReady ? "" : " Stripe key not set: demo card page."}</span>
                   </button>
-                  {linkError && <p className="err-text" role="alert">{linkError}</p>}
-                </section>
-              </>
+                  <button type="button" role="radio" aria-checked={rail === "sabre"} className="rail" onClick={() => setRail("sabre")}>
+                    <b>Sabre</b><span>Sabre payment. Simulated until Sabre API access is set up.</span>
+                  </button>
+                </div>
+                <div className="field">
+                  <label className="lbl" htmlFor="cust-email">Customer email</label>
+                  <input id="cust-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+                <p className="amount-line">Amount <b className="mono">{money(b.fare.total, b.fare.currency)}</b></p>
+                <button className="btn solid big wide" disabled={creating || !/^\S+@\S+\.\S+$/.test(email)} onClick={createLink}>
+                  {creating ? "Creating link…" : "Create payment link"}
+                </button>
+                <p className="hint small">The link works for 3 days, and never after the ticketing deadline. You'll see the email before it goes.</p>
+                {linkError && <p className="err-text" role="alert">{linkError}</p>}
+              </section>
             )}
           </aside>
         </div>
@@ -271,28 +325,119 @@ export function PnrDesk({ agentName }: Props) {
   );
 }
 
-function LinkCard({ payment, agentName, lead, copied, onCopy, onNew }: {
-  payment: PaymentLink; agentName: string; lead: string; copied: boolean; onCopy: (url: string) => void; onNew: () => void;
+/** The link exists: preview the email (with the PDF) and send it; then wait for the customer. */
+function LinkCard({ payment, copied, onCopy, onNew, onSent }: {
+  payment: PaymentLink; copied: boolean; onCopy: (url: string) => void; onNew: () => void; onSent: (p: PaymentLink) => void;
 }) {
+  const [preview, setPreview] = useState<LinkEmailPreview | null>(null);
+  const [canEmail, setCanEmail] = useState(true);
+  const [showing, setShowing] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [err, setErr] = useState<string>();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  async function openPreview() {
+    setErr(undefined);
+    setLoadingPreview(true);
+    try {
+      const r = await api.pnr.emailPreview(payment.pnr);
+      setPreview(r.preview);
+      setCanEmail(r.canEmail);
+      setShowing(true);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setLoadingPreview(false);
+    }
+  }
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (showing && !d.open) d.showModal();
+    if (!showing && d.open) d.close();
+  }, [showing, preview]);
+
+  async function send() {
+    setSending(true);
+    setErr(undefined);
+    try {
+      const r = await api.pnr.sendEmail(payment.pnr);
+      onSent(r.payment);
+      setShowing(false);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section className="side-card" aria-labelledby="link-h">
-      <h2 id="link-h">Payment link sent</h2>
-      <p className="waiting" role="status"><span className="pulse" aria-hidden="true" /> Waiting for the customer to pay…</p>
+      <h2 id="link-h">{payment.emailedAt ? "Payment link emailed" : "Payment link ready"}</h2>
+      {payment.emailedAt ? (
+        <>
+          <p className="ok-text">✓ Emailed to {payment.customerEmail} · {new Date(payment.emailedAt).toLocaleString()}</p>
+          <p className="waiting" role="status"><span className="pulse" aria-hidden="true" /> Waiting for the customer to pay…</p>
+        </>
+      ) : (
+        <p className="hint">Not sent yet. Check the email, then press <b>Send email</b>. You get a copy.</p>
+      )}
+      <p className="hint small">Pay by {isoDay(payment.expiresAt)} · {money(payment.amount, payment.currency)} · {payment.rail === "stripe" ? "Stripe" : "Sabre"}</p>
+      <button className={`btn wide${payment.emailedAt ? "" : " solid big"}`} disabled={loadingPreview} onClick={openPreview}>
+        {loadingPreview ? "Loading the email…" : payment.emailedAt ? "Preview and send again" : "Preview email"}
+      </button>
+      {err && !showing && <p className="err-text" role="alert">{err}</p>}
       <div className="link-box">
         <input readOnly value={payment.url} aria-label="Payment link" onFocus={(e) => e.target.select()} className="mono" />
         <button className="btn" onClick={() => onCopy(payment.url)}>{copied ? "Copied" : "Copy"}</button>
       </div>
-      <a className="btn solid wide" href={payment.url} target="_blank" rel="noopener">Open as customer</a>
-      <div className="email-preview" aria-label="Email preview">
-        <p className="lbl">Email preview</p>
-        <p><b>To:</b> {payment.customerEmail}<br /><b>Cc:</b> you<br /><b>Subject:</b> Payment for your flight booking {payment.pnr}</p>
-        <p>Dear {lead || "traveller"},</p>
-        <p>Please review your itinerary and pay {money(payment.amount, payment.currency)} for booking {payment.pnr} using this secure link:</p>
-        <p className="mono small">{payment.url}</p>
-        <p>Your card details are entered on a secure payment page; we never see them.</p>
-        <p>Regards,<br />{agentName}, Sigma Travels</p>
-      </div>
+      <a className="btn wide" href={payment.url} target="_blank" rel="noopener">Open as customer</a>
       <button className="btn wide" onClick={onNew}>Make a new link</button>
+
+      <dialog ref={dialog} className="mail-dialog" aria-labelledby="mail-h" onClose={() => setShowing(false)}>
+        {preview && (
+          <div className="mail-wrap">
+            <header className="mail-head">
+              <h2 id="mail-h">Email to the customer</h2>
+              <button className="btn" onClick={() => setShowing(false)} aria-label="Close">✕</button>
+            </header>
+            <dl className="mail-meta">
+              <div><dt>To</dt><dd>{preview.to}</dd></div>
+              <div><dt>Cc</dt><dd>{preview.cc.join(", ")} <span className="muted">(your copy)</span></dd></div>
+              <div><dt>Subject</dt><dd>{preview.subject}</dd></div>
+              <div><dt>Attached</dt><dd>📎 {preview.attachment} <span className="muted">(full itinerary with the change and refund rules)</span></dd></div>
+            </dl>
+            <iframe className="mail-frame" title="Email preview" sandbox="" srcDoc={preview.html} />
+            {!canEmail && <p className="note">Emailing customers needs Gmail (GMAIL_USER and GMAIL_APP_PASSWORD in Vercel). Until then, copy the link instead.</p>}
+            {err && <p className="err-text" role="alert">{err}</p>}
+            <footer className="mail-foot">
+              <button className="btn" onClick={() => setShowing(false)}>Cancel</button>
+              <button className="btn solid big" disabled={sending || !canEmail} onClick={send}>{sending ? "Sending…" : "Send email"}</button>
+            </footer>
+          </div>
+        )}
+      </dialog>
+    </section>
+  );
+}
+
+/** The customer pressed "Something is wrong" on the payment page: the link is paused (BR-PNR-23/24). */
+function IssueCard({ payment, onNew }: { payment: PaymentLink; onNew: () => void }) {
+  const issue = payment.issue;
+  return (
+    <section className="side-card issue-card" aria-labelledby="issue-h">
+      <h2 id="issue-h">⚠️ Customer reported a problem</h2>
+      <p className="hint">The payment link is paused and can't be paid.</p>
+      {issue && (
+        <div className="issue-box">
+          <p className="lbl">{ISSUE_KINDS[issue.kind]}</p>
+          <p>{issue.message}</p>
+          <p className="hint small">{payment.customerEmail} · {new Date(issue.at).toLocaleString()}</p>
+        </div>
+      )}
+      <p className="hint">Fix the booking in Sabre, search the PNR again so the changes show, then make a new payment link.</p>
+      <button className="btn solid wide" onClick={onNew}>Make a new link</button>
     </section>
   );
 }

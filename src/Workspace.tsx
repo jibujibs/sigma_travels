@@ -5,7 +5,7 @@ import { ManageBooking } from "./customer/ManageBooking";
 import { VoiceMessage } from "./customer/VoiceMessage";
 import { VoiceInbox } from "./agent/VoiceInbox";
 import { setPlannerPrefill } from "./lib/plannerPrefill";
-import { peekVoiceLink } from "./lib/voiceLink";
+import { peekPnrLink, peekVoiceLink } from "./lib/voiceLink";
 import { AccountMenu } from "./components/AccountMenu";
 import { Brand } from "./components/Brand";
 import { Corporates } from "./components/Corporates";
@@ -104,6 +104,7 @@ function AgentDesk({ agentName, onOpenPlanner }: { agentName: string; onOpenPlan
   const [tab, setTab] = useState<DeskTab>(() => {
     // A link from Sunny's email opens a voice request: show Voice requests, whichever tab was open last.
     if (peekVoiceLink()) return "voice";
+    if (peekPnrLink()) return "sabre";
     try { return localStorage.getItem(DESK_TAB_KEY) === "sabre" ? "sabre" : "voice"; } catch { return "voice"; }
   });
   const [fresh, setFresh] = useState(0);

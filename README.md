@@ -91,14 +91,17 @@ alter table public.allowed_emails enable row level security;
 
 The first page after sign-in is the **Agent Desk**; the AI planner is the second tab (`/planner`).
 
-1. The agent creates the PNR in Sabre, types it on the desk and presses **Search** (`GET /api/pnr`).
-2. The desk shows passengers, flights, fare, fare rules, contact and the ticketing deadline. The agent confirms the itinerary with the traveller and ticks **I've verified this itinerary**.
-3. The **checklist** (names vs passports, flights, amount, fare rules, deadline, contact) unlocks the payment card.
-4. The agent picks **Stripe** or **Sabre**, checks the customer email and presses **Generate payment link** (`POST /api/paylink`). The amount always comes from the booking on the server. The link (`/pay/<token>`) is shown with **Copy** and an email preview; it expires after 3 days or at the ticketing deadline, whichever is first, and a new link expires the old one.
-5. The customer opens the link (no sign-in), reviews the booking (passport numbers and contact details are hidden), ticks the confirmation and pays:
+1. The agent creates the PNR in Sabre, then finds it on the desk by **PNR, passenger name or phone number** (`GET /api/pnr?pnr=` / `?q=`). Several matches show as a list.
+2. The desk shows passengers, flights, fare, fare rules, contact and the ticketing deadline. There is no checklist: Sunny has already checked the booking in Sabre.
+3. The agent picks **Stripe** or **Sabre**, checks the customer email and presses **Create payment link** (`POST /api/paylink`). The amount always comes from the booking on the server. The link expires after 3 days or at the ticketing deadline, whichever is first, and a new link expires the old one.
+4. **Preview email** shows the email exactly as it will go (`GET /api/paylink?pnr=`): a short itinerary (reference, flights, passengers, total, pay-by date), a **Review and pay** button, and the full itinerary PDF attached (`server/bookingPdf.ts`, with the change and refund rules and contact details). Nothing is sent until **Send email** (`POST /api/paylink {action:"send"}`); Sunny (NOTIFY_EMAIL) is CC'd. Never a passport number.
+5. The customer opens the link (no sign-in), checks passengers, flights, total, the change and refund rules and their own email and phone, and must tick **all five checks** before **Pay** works:
    - **Stripe:** Stripe Checkout (Stripe's own page, so card details never reach our site). On return, `/api/pay` checks the session with Stripe and marks the link paid.
    - **Sabre:** a demo card page until Sabre payment is connected. Only the last 4 digits are sent; no money is taken.
-6. The desk checks every few seconds and shows **Payment received** with the reference.
+6. **Something is wrong:** instead of paying, the customer picks what is wrong (name, flight or date, amount, contact, other) and types the correction. **Send to Sunny** pauses the link (it can't be paid), emails Sunny, and lists it on the desk under *Customer reported a problem*. Sunny fixes the booking in Sabre and makes a new link (which expires the paused one).
+7. After payment: Sunny gets a **Payment received** email (reference, amount, ticketing deadline, reminder to issue the ticket) and the customer gets a **receipt**. Both are sent once, by whoever moved the link to paid. The desk checks every few seconds and shows **Payment received** with the reference.
+
+Emails link to the desk with `?pnr=<PNR>`, which opens that booking on Sabre payments. Needs the columns in `supabase/payment_links_br5.sql` (run once in the SQL Editor; adds columns only).
 
 **Tabs:** the top bar has three tabs: **AGENT** (the desk above, `/`), **CUSTOMER** (`/customer`) and **AI Trip Planner** (`/planner`).
 
@@ -158,7 +161,7 @@ The **AGENT** tab shows **Voice requests** (`GET /api/voice`, refreshed every 30
 
 **Trip details (phase B):** the same Gemini call also reads the trip the customer asked for: from/to (city + airport code), depart/return dates (worked out from "next month 15th", "a week later" against the message date), one way, adults/children/infants, class, preferred airline, budget and notes. Nothing is guessed: whatever wasn't said shows under **Still to ask** (worked out from the fields, so it stays right after an edit). On the Agent tab each message shows a **Trip details** box: **✏ Edit** (`PATCH /api/voice { action: "save-trip" }`, marked *Edited*), **Read again / Read trip details** for older messages (`{ action: "read-trip" }`, reads the English text) and **Open in AI Trip Planner** (fills From, destination, dates, days and travellers on the planner tab; Sunny presses Search). The email also carries the trip line and what is still to ask. Saved in the `trip` jsonb column; until it exists the inbox still works and the box says to run the SQL.
 
-**Real flights (phase C):** each message has a **Flights** box with real fares from Google Flights through SerpApi (`server/flights.ts`, `SERPAPI_API_KEY`; free plan 250 searches a month, one per search, one per "Choose return"). The app finds and compares; Sunny decides:
+**Real flights (phase C):** each message has a **Flights** box with real fares from **Duffel** (`server/duffel.ts`, `DUFFEL_ACCESS_TOKEN`; for a return trip, "Choose return" reuses the same Duffel search). Without a Duffel token it falls back to Google Flights through SerpApi (`server/flights.ts`, `SERPAPI_API_KEY`; free plan 250 searches a month, one per search, one per "Choose return"). Duffel prices are in the Duffel account's currency. The app finds and compares; Sunny decides:
 - **Automatic search** right after the voice is read, only when the customer clearly said where from, where to (a city with an airport) and an exact date that doesn't need confirming. Otherwise the box says what to confirm first. From is never guessed (no home airport, no default).
 - **Search form** filled from the trip, all editable: From and To (typed and picked from the airport list; up to 3 From airports separated by commas), dates or one way, adults/children/infants, class, stops (`{ action: "flights-search" }`).
 - **Results:** Google's order, cheapest, fastest or departure time; nonstop only; one airline. **⭐ Suggested** marks the cheapest, the fastest, the customer's airline and Google's best pick, with the reason (simple rules, no AI call). Prices are Google's, in ₹, for all travellers (whole trip for a return search).
@@ -166,7 +169,7 @@ The **AGENT** tab shows **Voice requests** (`GET /api/voice`, refreshed every 30
 - **Sunny's options** (shown above the results): **+ Add** up to 5, **Remove**, **📋 Copy for customer** (text for WhatsApp/email), **Open in Google Flights** (`{ action: "flights-save" }`). Nothing is sent to the customer and nothing is booked; Sunny books in Sabre as usual.
 - Saved in the `flights` jsonb column with the last search, so reopening doesn't spend another search. The email adds "Flights: N found, cheapest ₹…".
 
-**Setup:** run `supabase/voice_requests.sql` in the Supabase SQL Editor (creates the table and the bucket). Environment variables (server, Secret): `RESEND_API_KEY`, `NOTIFY_EMAIL` (comma-separated for several), `SERPAPI_API_KEY` (flights). Optional `EMAIL_FROM` once a domain is verified in Resend; until then mail comes from `onboarding@resend.dev` and Resend only delivers it to the Resend account's own address.
+**Setup:** run `supabase/voice_requests.sql` in the Supabase SQL Editor (creates the table and the bucket). Environment variables (server, Secret): `RESEND_API_KEY`, `NOTIFY_EMAIL` (comma-separated for several), `DUFFEL_ACCESS_TOKEN` (flights; `SERPAPI_API_KEY` as the fallback). Optional `EMAIL_FROM` once a domain is verified in Resend; until then mail comes from `onboarding@resend.dev` and Resend only delivers it to the Resend account's own address.
 
 **Functions:** the Vercel Hobby plan allows 12. `/api/diag` is now a rewrite to `/api/health?check=1` (in `vercel.json` and `vite.config.ts`), which freed the slot for `api/voice.ts`.
 

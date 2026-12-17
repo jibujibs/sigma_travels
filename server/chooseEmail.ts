@@ -9,7 +9,7 @@ import { SIGMA } from "./customerEmail.js";
  * Passport numbers are never put in email; Sunny sees them in the Agent tab.
  */
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso: string) => `${Number(iso.slice(8, 10))} ${MON[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 const clock = (s: string) => (/\s(\d{1,2}:\d{2})/.exec(s)?.[1] ?? "").padStart(5, "0");
@@ -20,10 +20,10 @@ export const flightLine = (o: FlightOption) => {
   return `${o.legs.map((l) => l.flightNo).join(" / ")} · ${day(a.dep.slice(0, 10))} ${clock(a.dep)} ${a.from} → ${clock(z.arr)}${plus > 0 ? ` (+${plus})` : ""} ${z.to} · ${stops} · ${hm(o.minutes)}`;
 };
 
-const C = { ink: "#2b1a14", muted: "#7a6359", line: "#ecdcd0", soft: "#faf5ef", coral: "#c8472b", green: "#1f7a3f" };
-const font = "font-family:Arial,Helvetica,sans-serif;";
+export const C = { ink: "#2b1a14", muted: "#7a6359", line: "#ecdcd0", soft: "#faf5ef", coral: "#c8472b", green: "#1f7a3f" };
+export const font = "font-family:Arial,Helvetica,sans-serif;";
 
-function shell(logo: string, body: string) {
+export function shell(logo: string, body: string) {
   return `<!doctype html><html><body style="margin:0;padding:0;background:#f4ebe1">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4ebe1"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;border-collapse:separate;overflow:hidden">

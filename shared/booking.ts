@@ -40,7 +40,52 @@ export interface Booking {
 }
 
 export type PayRail = "stripe" | "sabre";
-export type LinkStatus = "sent" | "paid" | "expired";
+/** paused = the customer pressed "Something is wrong": the link can't be paid until Sunny sends a new one. */
+export type LinkStatus = "sent" | "paid" | "expired" | "paused";
+
+/** What the customer can report from the payment page instead of paying (BR-PNR-21/22). */
+export const ISSUE_KINDS = {
+  name: "Passenger name",
+  flight: "Flight or date",
+  amount: "Amount",
+  contact: "Email or phone",
+  other: "Something else",
+} as const;
+export type IssueKind = keyof typeof ISSUE_KINDS;
+
+export interface IssueReport {
+  kind: IssueKind;
+  message: string;        // the correction, in the customer's words
+  at: string;             // ISO time
+}
+
+/** One booking found by passenger name or phone on the agent page (BR-PNR-03). */
+export interface PnrHit {
+  pnr: string;
+  passengers: string[];   // Sabre names
+  route: string;          // "COK → DXB → COK"
+  depart: string;         // first flight, local time
+  phone: string;
+  paidInSabre: boolean;
+}
+
+/** A payment link the customer paused, waiting for Sunny (Agent → Sabre payments). */
+export interface OpenIssue {
+  pnr: string;
+  customerEmail: string;
+  amount: number;
+  currency: string;
+  issue: IssueReport;
+}
+
+/** The email to the customer, as Sunny sees it before pressing Send email (BR-PNR-08). */
+export interface LinkEmailPreview {
+  to: string;
+  cc: string[];
+  subject: string;
+  html: string;
+  attachment: string;     // PDF file name
+}
 
 /** A ticket issued in Sabre for one passenger. */
 export interface Ticket {
@@ -71,6 +116,9 @@ export interface PaymentLink {
   sabre?: SabreRecord;    // set once the payment has been (or failed to be) written to the Sabre PNR
   tickets?: Ticket[];     // set once tickets are issued
   ticketedAt?: string;
+  expiresAt: string;      // the pay-by time (ISO)
+  emailedAt?: string;     // when Sunny pressed Send email
+  issue?: IssueReport;    // set when the customer reported a mistake (status "paused")
 }
 
 /** What the agent page gets for a PNR. */
@@ -93,6 +141,10 @@ export interface PayView {
   reference?: string;
   paidAt?: string;
   stripe: boolean;             // true = pays on Stripe's page; false = demo card page
+  payBy: string;               // when the link stops working (ISO)
+  fareRules: string;           // change and refund rules (BR-PNR-17)
+  contact: { email: string; phone: string }; // the customer's own contact details, to check (BR-PNR-18)
+  issue?: IssueReport;         // what the customer reported, when paused
 }
 
 /** What "Manage my booking" (Customer tab) shows after a PNR + email match. No passport digits or contact details. */

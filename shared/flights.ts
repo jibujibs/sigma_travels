@@ -3,7 +3,8 @@ import type { VoiceTrip } from "./voice.js";
 import { money } from "./currency.js";
 
 /**
- * Real flights for a voice message (phase C), from Google Flights through SerpApi.
+ * Real flights for a voice message (phase C), from Duffel (BR-VB-10), or Google Flights through SerpApi
+ * when Duffel isn't set up.
  * The app finds and compares; Sunny decides: every search field can be changed, and only the
  * flights Sunny adds go on the shortlist. Nothing is booked or sent to the customer from here.
  */
@@ -83,7 +84,12 @@ export interface FlightSearch {
   auto?: boolean;
   /** Currency of every price in this search: the starting airport's ("INR", "USD"…). Absent on older searches: rupees. */
   currency?: string;
+  /** Where the flights came from. Absent on older searches: Google Flights. */
+  source?: "duffel" | "google";
 }
+
+/** "Duffel" / "Google Flights", for the Agent desk and Sunny's emails. */
+export const sourceName = (s: Pick<FlightSearch, "source"> | null | undefined) => (s?.source === "duffel" ? "Duffel" : "Google Flights");
 
 /** The currency of a saved search or shortlist item; older ones were always in rupees. */
 export const currencyOf = (x: { currency?: string } | null | undefined) => x?.currency || "INR";
@@ -231,6 +237,6 @@ export function shortlistText(name: string, items: ShortlistItem[]): string {
     if (it.back) lines.push(`   Return: ${legLine(it.back)}`);
     lines.push(`   Price: ${money(it.price, currencyOf(it))} total for ${travellers(it.query)}${it.back ? " (return trip)" : ""}`, "");
   });
-  lines.push("Prices are from Google Flights today and can change until the tickets are booked.", "Sunny, Sigma Travels");
+  lines.push("Prices are today's online fares and can change until the tickets are booked.", "Sunny, Sigma Travels");
   return lines.join("\n");
 }

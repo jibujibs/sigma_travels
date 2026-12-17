@@ -1,5 +1,5 @@
 import { money } from "../shared/currency.js";
-import { currencyOf, hm, topThree, travellers, type VoiceFlights } from "../shared/flights.js";
+import { currencyOf, hm, sourceName, topThree, travellers, type VoiceFlights } from "../shared/flights.js";
 import { properName, type VoiceTrip } from "../shared/voice.js";
 import type { VoiceRow } from "./supabase.js";
 
@@ -84,7 +84,7 @@ export function voiceEmail(row: VoiceRow, trip: VoiceTrip | null, flights: Voice
   const td = (s: string, align = "left") => `<td align="${align}" style="${font}font-size:14px;color:${C.ink};padding:10px;border-bottom:1px solid ${C.line};vertical-align:top">${s}</td>`;
   const flightsBlock = search
     ? top.length
-      ? `${label(`Top ${top.length} flight picks · Google Flights`)}
+      ? `${label(`Top ${top.length} flight picks · ${sourceName(search)}`)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${C.line};border-radius:8px">
 <tr>${th("Flight")}${th("Departs")}${th("Stops · time")}${th("Price", "right")}</tr>
 ${top.map(({ option: o, reason }) => {
@@ -92,9 +92,9 @@ ${top.map(({ option: o, reason }) => {
   return `<tr>${td(`<b>${esc(o.airline)}</b><br><span style="font-size:12px;color:${C.orange};font-weight:bold">${esc(reason)}</span>`)}${td(`<b>${clock(a.dep)}</b><br><span style="font-size:12px;color:${C.muted}">${esc(day(a.dep.slice(0, 10)))}</span>`)}${td(`${o.layovers.length ? `${o.layovers.length} stop${o.layovers.length > 1 ? "s" : ""}` : "Nonstop"}<br><span style="font-size:12px;color:${C.muted}">${hm(o.minutes)}${o.layovers.length ? ` · via ${esc(o.layovers.map((l) => l.airport).join(", "))}` : ""}</span>`)}${td(`<b>${esc(money(o.price, currencyOf(search)))}</b>`, "right")}</tr>`;
 }).join("\n")}
 </table>
-<div style="${font}font-size:12px;color:${C.muted};margin:8px 0 0">${search.options.length} flights found. Prices are the total for ${esc(travellers(search.query))}${roundTrip ? ", round trip" : ", one way"}, from Google Flights at ${searchedAt} IST; they can change.</div>
+<div style="${font}font-size:12px;color:${C.muted};margin:8px 0 0">${search.options.length} flights found. Prices are the total for ${esc(travellers(search.query))}${roundTrip ? ", round trip" : ", one way"}, from ${sourceName(search)} at ${searchedAt} IST; they can change.</div>
 ${pdfAttached ? `<div style="${font}font-size:13px;color:${C.ink};margin:10px 0 0;padding:8px 12px;background:${C.soft};border-radius:8px">📎 <b>The Top ${top.length} itinerary is attached as a PDF</b>, ready to forward to the customer.</div>` : ""}`
-      : `${label("Flights")}<div style="${font}font-size:14px;color:${C.ink}">No flights found on Google Flights for these details. Sunny can change the search on the Agent Desk.</div>`
+      : `${label("Flights")}<div style="${font}font-size:14px;color:${C.ink}">No flights found on ${sourceName(search)} for these details. Sunny can change the search on the Agent Desk.</div>`
     : flights?.note || trip
       ? `${label("Flights")}<div style="${font}font-size:14px;color:${C.ink}">${esc(flights?.note ?? "Not searched yet: confirm the details above, then search on the Agent Desk.")}</div>`
       : "";
@@ -139,7 +139,7 @@ ${flightsBlock ? section(flightsBlock) : ""}
     trip?.missing.length ? `STILL TO CONFIRM: ${trip.missing.join(", ")}` : "",
     row.transcript_en ? (english ? `WHAT THEY SAID\n"${row.transcript_en}"` : `WHAT THEY SAID\nOriginal (${lang}): ${row.transcript ?? ""}\nEnglish: "${row.transcript_en}"`) : `WHAT THEY SAID\n${row.error ?? "Couldn't be turned into text."}`,
     top.length ? [`TOP ${top.length} FLIGHT PICKS`, ...top.map(({ option: o, reason }, i) => `${i + 1}. ${o.airline} · ${clock(o.legs[0].dep)} ${day(o.legs[0].dep.slice(0, 10))} · ${o.layovers.length ? `${o.layovers.length} stop` : "nonstop"} · ${hm(o.minutes)} · ${money(o.price, currencyOf(search))} (${reason})`),
-      `${pdfAttached ? "The Top 3 itinerary is attached as a PDF.\n" : ""}Total for ${travellers(search!.query)}${roundTrip ? ", round trip" : ", one way"}; from Google Flights, can change.`].join("\n") : flights?.note ?? "",
+      `${pdfAttached ? "The Top 3 itinerary is attached as a PDF.\n" : ""}Total for ${travellers(search!.query)}${roundTrip ? ", round trip" : ", one way"}; from ${sourceName(search)}, can change.`].join("\n") : flights?.note ?? "",
     `Open the Agent Desk: ${desk}`,
     "Automatic message from the Sigma Travels AI Voice Assistant.",
   ].filter(Boolean).join("\n\n");
