@@ -1,4 +1,4 @@
-import type { FlightLeg, FlightOption, FlightQuery, FlightSearch } from "../shared/flights.js";
+import { bestReturn, carriersOf, topThree, type FlightLeg, type FlightOption, type FlightQuery, type FlightSearch, type TopPick } from "../shared/flights.js";
 import { HttpError } from "./http.js";
 import { countryOfAirport, currencyForAirport } from "../shared/currency.js";
 import { duffelConfigured, duffelReturns, duffelSearch, isDuffelToken } from "./duffel.js";
@@ -127,4 +127,54 @@ export async function returnFlights(q: FlightQuery, departureToken: string): Pro
   if (isDuffelToken(departureToken)) return duffelReturns(departureToken);
   const body = await call({ ...params(q), departure_token: departureToken });
   return toList(body);
+}
+
+/**
+ * The Top 3 for a search, saved with it. For a return trip, each pick gets its return flight now
+ * (the lowest whole-trip price, then the shortest), so neither Sunny nor the customer chooses it separately.
+ * Searches used: one way 0 more; return trip 1 per pick (3), plus at most 1 when a pick has no return flights
+ * and is replaced by the next one. Duffel loads returns from the search it already made (no new search).
+ * Never throws: a pick whose returns can't be loaded keeps back: null (Sunny can still press Choose return).
+ */
+export async function withTopPicks(search: FlightSearch, airline: string): Promise<FlightSearch> {
+  const first = topThree(search.options, airline);
+  if (!search.query.return || !first.length) return { ...search, top: first };
+
+  type Looked = { pick: TopPick; back: FlightOption | null; failed: boolean };
+  const look = async (pick: TopPick): Promise<Looked> => {
+    if (!pick.option.departureToken) return { pick, back: null, failed: true };
+    try {
+      return { pick, back: bestReturn(await returnFlights(search.query, pick.option.departureToken)), failed: false };
+    } catch (e) {
+      console.warn(`[flights] return flights for a Top 3 pick failed: ${e instanceof Error ? e.message : String(e)}`);
+      return { pick, back: null, failed: true };
+    }
+  };
+  const looked = await Promise.all(first.map(look));
+
+  // A pick with no return flights at all is dropped; the first one is replaced by the cheapest flight on a new
+  // airline that isn't much slower (one more search at most).
+  const empty = looked.filter((l) => !l.back && !l.failed);
+  let extra: Looked | null = null;
+  if (empty.length) {
+    const tried = new Set(looked.map((l) => l.pick.option.id));
+    const used = new Set(looked.filter((l) => l.back || l.failed).flatMap((l) => carriersOf(l.pick.option)));
+    const quickest = Math.min(...search.options.map((o) => o.minutes).filter((m) => m > 0));
+    const fresh = [...search.options]
+      .filter((o) => !tried.has(o.id) && o.departureToken && carriersOf(o).every((c) => !used.has(c)))
+      .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+    const next = fresh.find((o) => o.minutes <= quickest * 1.5) ?? fresh[0];
+    if (next) extra = await look({ option: next, reason: "Good value" });
+  }
+
+  const top: TopPick[] = [];
+  for (const l of looked) {
+    if (l.back || l.failed) top.push(toPick(l));
+    else if (extra?.back && l === empty[0]) top.push(toPick(extra));
+  }
+  return { ...search, top };
+
+  function toPick(l: Looked): TopPick {
+    return { ...l.pick, back: l.back, price: l.back ? l.back.price ?? l.pick.option.price : l.pick.option.price };
+  }
 }

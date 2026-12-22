@@ -814,6 +814,12 @@ table.tickets td,table.tickets th{padding:6px}
 .vf-track i{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);background:var(--surface)}
 .vf-route{overflow-wrap:anywhere}
 .vf-route .vf-air{font-weight:400;display:inline}
+/* A Top 3 pick on a return trip: outbound and return in one card */
+.vf-leg{display:grid;gap:2px;min-width:0}
+.vf-leg-lbl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.vf-row.paired,.vi-detail .vf-row.paired{grid-template-columns:44px minmax(0,1fr) auto}
+.vf-row.paired .vf-when{gap:12px !important}
+.vf-row.paired .vf-why{margin-top:2px}
 .vf-why{justify-self:start;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 10px;color:#05201c;background:var(--teal)}
 .vf-why.cheap{background:#5fcf86}
 .vf-why.value{background:#e3b34e;color:#241a00}

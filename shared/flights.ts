@@ -86,6 +86,12 @@ export interface FlightSearch {
   currency?: string;
   /** Where the flights came from. Absent on older searches: Google Flights. */
   source?: "duffel" | "google";
+  /**
+   * The Top 3, worked out once on the server when the search ran. For a return trip each pick already
+   * holds its return flight (back) and the whole-trip price, so nobody has to choose the return separately.
+   * Absent on older searches: the picks are worked out from options, without return flights.
+   */
+  top?: TopPick[];
 }
 
 /** "Duffel" / "Google Flights", for the Agent desk and Sunny's emails. */
@@ -175,7 +181,30 @@ export const timeOnly = (s: string) => (/\s(\d{1,2}:\d{2})/.exec(s)?.[1] ?? s).p
 /** Days between departure and arrival dates (+1 for an overnight flight). */
 export const dayShift = (dep: string, arr: string) => Math.round((Date.parse(arr.slice(0, 10)) - Date.parse(dep.slice(0, 10))) / 864e5);
 
-export interface TopPick { option: FlightOption; reason: string }
+/**
+ * One Top 3 pick. For a return trip, back is the return flight that goes with it and price is the whole trip;
+ * back is null when its return flights couldn't be loaded (Sunny can still press Choose return).
+ */
+export interface TopPick { option: FlightOption; reason: string; back?: FlightOption | null; price?: number | null }
+
+/** The Top 3 of a search: the saved picks (with return flights), or worked out from the options for older searches. */
+export const topPicksOf = (search: FlightSearch | null | undefined, airline: string): TopPick[] =>
+  !search ? [] : search.top ?? topThree(search.options, airline);
+
+/** The price of a pick: the whole trip when its return flight is known. */
+export const pickPrice = (t: TopPick): number | null => (t.back ? t.price ?? t.back.price : t.option.price);
+
+/** The return flight that goes best with an outbound flight: the lowest whole-trip price, then the shortest. */
+export function bestReturn(returns: FlightOption[]): FlightOption | null {
+  return [...returns].filter((r) => r.legs.length > 0 && r.legs[0].dep)
+    .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || a.minutes - b.minutes)[0] ?? null;
+}
+
+/** Every airline that flies any leg ("Air India + Emirates" → both), lower case. */
+export function carriersOf(o: FlightOption): string[] {
+  const names = o.legs.map((l) => l.airline).filter(Boolean);
+  return [...new Set((names.length ? names : o.airline.split(" + ")).map((n) => n.trim().toLowerCase()))];
+}
 
 /**
  * "Top 3 picks": three flights with no airline in common (a flight with two airlines uses up both), each with its reason. Simple rules, no AI call
@@ -187,10 +216,7 @@ export function topThree(options: FlightOption[], airline: string): TopPick[] {
   // Every airline that flies any leg of a pick is "used": "American + Etihad" and "JetBlue + Etihad" both use
   // Etihad, so only one of them can be in the Top 3. That keeps the picks one per airline.
   const used = new Set<string>();
-  const carriers = (o: FlightOption) => {
-    const names = o.legs.map((l) => l.airline).filter(Boolean);
-    return [...new Set((names.length ? names : o.airline.split(" + ")).map((n) => n.trim().toLowerCase()))];
-  };
+  const carriers = carriersOf;
   const free = (o: FlightOption) => carriers(o).every((c) => !used.has(c));
   const byPrice = [...options].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
   const take = (o: FlightOption | undefined, reason: string) => {
