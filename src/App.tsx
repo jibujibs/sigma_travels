@@ -17,7 +17,6 @@ import { api, ApiError, type Profile, type TripSummary } from "./lib/api";
 import { copilotContext } from "./lib/context";
 import { getGuestId } from "./lib/guest";
 import { addDays, iso, todayUTC } from "./lib/format";
-import { briefFromTrip, clearPlannerPrefill, peekPlannerPrefill, prefillMessage } from "./lib/plannerPrefill";
 import { downloadTripPdf } from "./lib/pdf";
 import { bestReturn, needsList, planNeeds, price, tripLength, type PlanState } from "./lib/trip";
 
@@ -59,15 +58,11 @@ interface Props {
 
 export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: Props) {
   // "From" starts at the account's home airport; it can still be changed for a single search.
-  // "Open in AI Trip Planner" from a voice message fills the form once.
-  const [prefill] = useState(peekPlannerPrefill);
-  useEffect(() => { if (prefill) clearPlannerPrefill(); }, [prefill]);
   const [brief, setBrief] = useState<TripBrief>(() => {
     const b = loadBrief();
     const home = user.homeAirport ? { ...b, origin: user.homeAirport } : b;
-    return prefill ? briefFromTrip(home, prefill.trip, iso(todayUTC())) : home;
+    return home;
   });
-  const [prefillNote, setPrefillNote] = useState(prefill ? prefillMessage(prefill.from, prefill.trip) : "");
   const [editAirport, setEditAirport] = useState(false);
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
   const [recsCur, setRecsCur] = useState("USD");
@@ -311,13 +306,6 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
             toast(`Home airport set to ${airport}`);
           }}
         />
-      )}
-
-      {prefillNote && (
-        <div className="status" role="status">
-          <div className="msg"><span>🎤 {prefillNote}</span></div>
-          <button className="btn" onClick={() => setPrefillNote("")}>Dismiss</button>
-        </div>
       )}
 
       {showAlerts && alerts && <PriceAlerts alerts={alerts} onChange={putAlert} onClose={() => setShowAlerts(false)} toast={toast} />}

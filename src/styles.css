@@ -463,19 +463,6 @@ dl.fare.contact dd{overflow-wrap:anywhere}
 @media (max-width:640px){.tabs a{padding:8px 6px;font-size:13px;gap:5px}.tabs a.caps{font-size:12px;letter-spacing:.03em}}
 
 /* customer: manage my booking */
-.mb-form{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr) auto;gap:12px;align-items:end;max-width:760px}
-.mb-form .field{display:grid;gap:6px;min-width:0}
-.mb-form .field .lbl{margin:0}
-.mb-form input{height:50px;width:100%;min-width:0;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px}
-.mb-form .mb-pnr{text-transform:uppercase;letter-spacing:.14em;font-size:18px}
-.mb-form .mb-pnr::placeholder{text-transform:none;letter-spacing:.02em;font-size:16px}
-.mb-full{grid-column:1/-1;margin:0}
-.mb-demo{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.mb-demo .chip{font-size:13px;padding:4px 10px}
-.mb-card{max-width:760px;scroll-margin-top:16px}
-.mb-status{display:grid;gap:10px;border-top:1px dashed var(--line);padding-top:14px}
-.mb-status .hint{margin:0}
-@media (max-width:640px){.mb-form{grid-template-columns:1fr}.mb-form .btn{width:100%}}
 
 /* contact footer */
 .contact-foot{margin-top:0;border-top:1px solid var(--line);padding-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;font-size:14px;color:var(--muted)}
@@ -496,12 +483,11 @@ dl.fare.contact dd{overflow-wrap:anywhere}
 
 /* Sabre step on the paid card: payment remark + tickets */
 .sabre-step{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:12px}
-.sabre-step h3,.mb-tickets h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.sabre-step h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .sabre-step p{margin:0}
 .remark{background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
 table.tickets{font-size:13.5px}
 table.tickets td,table.tickets th{padding:6px}
-.mb-tickets{display:grid;gap:8px}
 
 /* voice message (Customer tab) and voice requests inbox (Agent tab) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -640,12 +626,9 @@ table.tickets td,table.tickets th{padding:6px}
 .ep-sent{color:var(--ok);margin:0}
 @media (max-width:640px){.ep-fields{grid-template-columns:1fr}}
 
-/* Customer tab: voice assistant (left) · find your booking + talk to Sunny (right) */
-.cust-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:"voice find" "voice talk";grid-template-rows:auto 1fr;gap:20px;align-items:start}
+/* Customer tab: voice assistant (left) · talk to Sunny (right) */
+.cust-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:"voice talk";gap:20px;align-items:start}
 .cust-grid .voice-card{grid-area:voice;padding:24px 26px;gap:18px}
-.cust-grid .mb-wrap{display:contents}
-.cust-grid .mb-hero{grid-area:find;padding:26px 28px}
-.cust-grid .mb-card{grid-column:1 / -1}
 .cust-grid .talk-card{grid-area:talk;padding:26px 28px;gap:8px}
 .voice-card h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.02em}
 .vm-how{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -695,18 +678,12 @@ table.tickets td,table.tickets th{padding:6px}
 @media (max-width:640px){.vm-confirm{grid-template-columns:1fr 1fr}.vm-confirm dd{font-size:15px}}
 .vm-ask .field{display:grid;gap:6px}
 .vm-q{font-weight:600;font-size:16px;margin:0;color:var(--ink)}
-.cust-grid .mb-hero h1{font-size:clamp(26px,2.6vw,32px)}
-.cust-grid .mb-form{grid-template-columns:1fr;max-width:none;gap:14px}
-.cust-grid .mb-go{width:100%;justify-content:center}
-.cust-grid .mb-demo{display:grid;gap:8px;margin-top:4px}
-.cust-grid .mb-demo .lbl{margin:0}
-.cust-grid .mb-demo .chip{font-size:14px;padding:5px 12px}
 .talk-card h2{font-family:var(--display);font-size:22px;margin:0 0 4px}
 .talk-card p{margin:0;font-size:15px}
 .talk-card a{color:var(--teal);text-decoration:none}
 .talk-card a:hover{text-decoration:underline}
-@media (max-width:980px){.cust-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"voice" "find" "talk";grid-template-rows:none}}
-@media (max-width:640px){.cust-grid .voice-card,.cust-grid .mb-hero,.cust-grid .talk-card{padding:18px}.vm-how{grid-template-columns:1fr}.sample-grid{grid-auto-columns:86%}.voice-card .recorder{flex-direction:column;align-items:flex-start}.mic-round{width:76px;height:76px;font-size:32px}.vm-send .send-btn{width:100%}}
+@media (max-width:980px){.cust-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"voice" "talk";grid-template-rows:none}}
+@media (max-width:640px){.cust-grid .voice-card,.cust-grid .talk-card{padding:18px}.vm-how{grid-template-columns:1fr}.sample-grid{grid-auto-columns:86%}.voice-card .recorder{flex-direction:column;align-items:flex-start}.mic-round{width:76px;height:76px;font-size:32px}.vm-send .send-btn{width:100%}}
 
 /* Agent tab: Voice requests / Sabre payments sub-tabs, request list (left) + open request (right) */
 .agent-desk{display:grid;gap:16px;min-width:0}

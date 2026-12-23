@@ -1,4 +1,4 @@
-import type { IssueKind, LinkEmailPreview, ManageView, OpenIssue, PaymentLink, PayRail, PayView, PnrHit, PnrResponse } from "../../shared/booking";
+import type { IssueKind, LinkEmailPreview, OpenIssue, PaymentLink, PayRail, PayView, PnrHit, PnrResponse } from "../../shared/booking";
 import type { IntentResponse, PlanResponse, RecommendResponse, Recommendation, TripBrief, TripPlan } from "../../shared/types";
 import type { PriceAlert } from "../../shared/priceAlert";
 import type { VoiceCheck, VoiceRequest, VoiceStatus, VoiceTrip } from "../../shared/voice";
@@ -84,9 +84,6 @@ export const api = {
     confirm: (token: string, sessionId: string) => post<PayView>("/api/pay", { action: "confirm", token, sessionId }),
     demoPay: (token: string, last4: string) => post<PayView>("/api/pay", { action: "demo-pay", token, last4 }),
     report: (token: string, kind: IssueKind, message: string) => post<PayView>("/api/pay", { action: "report", token, kind, message }),
-  },
-  booking: {
-    find: (pnr: string, email: string) => post<ManageView>("/api/booking", { pnr, email }),
   },
   alerts: {
     list: () => request<{ alerts: PriceAlert[] }>("GET", "/api/trips?alerts=1"),

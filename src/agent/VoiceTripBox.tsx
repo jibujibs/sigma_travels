@@ -24,14 +24,13 @@ const EMPTY: VoiceTrip = { from: null, to: null, depart: "", return: "", oneWay:
 interface Props {
   v: VoiceRequest;
   onChange: (r: VoiceRequest) => void;
-  onOpenPlanner: (trip: VoiceTrip) => void;
 }
 
 /**
  * Trip details read from the voice message (phase B): shown under the text, editable by Sunny.
  * The flight search (phase C) will use these details.
  */
-export function VoiceTripBox({ v, onChange, onOpenPlanner }: Props) {
+export function VoiceTripBox({ v, onChange }: Props) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<"read" | "save">();
   const [error, setError] = useState<string>();
@@ -95,7 +94,6 @@ export function VoiceTripBox({ v, onChange, onOpenPlanner }: Props) {
             {t.missing.length > 0
               ? <p className="vt-missing" role="note">⚠ Still to ask: {t.missing.join(", ")}</p>
               : <p className="vt-complete">✓ Everything needed for a flight search</p>}
-            <button className="btn solid small-btn" onClick={() => onOpenPlanner(t)} disabled={!t.to}>✈ Open in AI Trip Planner</button>
           </div>
         </>
       ) : (

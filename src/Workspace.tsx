@@ -1,10 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import App from "./App";
 import { PnrDesk } from "./agent/PnrDesk";
-import { ManageBooking } from "./customer/ManageBooking";
 import { VoiceMessage } from "./customer/VoiceMessage";
 import { VoiceInbox } from "./agent/VoiceInbox";
-import { setPlannerPrefill } from "./lib/plannerPrefill";
 import { peekPnrLink, peekVoiceLink } from "./lib/voiceLink";
 import { AccountMenu } from "./components/AccountMenu";
 import { Brand } from "./components/Brand";
@@ -12,7 +10,6 @@ import { Corporates } from "./components/Corporates";
 import { ContactFooter, TalkToSunny } from "./components/ContactFooter";
 import { HomeAirport } from "./components/HomeAirport";
 import type { Profile } from "./lib/api";
-import type { VoiceTrip } from "../shared/voice";
 
 type View = "agent" | "customer" | "planner";
 const PATHS: Record<View, string> = { agent: "/", customer: "/customer", planner: "/planner" };
@@ -36,7 +33,7 @@ interface Props {
 }
 
 /** Signed-in area: three tabs — the agent's booking & payment desk (first page), the customer's
- * "Manage my booking", and the AI trip planner. */
+ * voice message, and the AI trip planner. */
 export function Workspace({ user, onSaveHomeAirport, onSignOut }: Props) {
   const [view, setView] = useState<View>(() => viewOf(window.location.pathname));
   const [editAirport, setEditAirport] = useState(false);
@@ -89,8 +86,8 @@ export function Workspace({ user, onSaveHomeAirport, onSignOut }: Props) {
           onSave={async (a) => { await onSaveHomeAirport(a); setEditAirport(false); }} />
       )}
       {view === "agent"
-        ? <AgentDesk agentName={user.name} onOpenPlanner={(trip, from) => { setPlannerPrefill({ trip, from }); go("planner"); }} />
-        : <div className="cust-grid"><VoiceMessage /><ManageBooking /><TalkToSunny /></div>}
+        ? <AgentDesk agentName={user.name} />
+        : <div className="cust-grid"><VoiceMessage /><TalkToSunny /></div>}
       <ContactFooter />
     </div>
   );
@@ -100,7 +97,7 @@ type DeskTab = "voice" | "sabre";
 const DESK_TAB_KEY = "sigma-desk-tab";
 
 /** Agent tab: two sub-tabs, Voice requests (first) and Sabre payments. Both stay mounted so the inbox keeps checking for new messages. */
-function AgentDesk({ agentName, onOpenPlanner }: { agentName: string; onOpenPlanner: (trip: VoiceTrip, from: string) => void }) {
+function AgentDesk({ agentName }: { agentName: string }) {
   const [tab, setTab] = useState<DeskTab>(() => {
     // A link from Sunny's email opens a voice request: show Voice requests, whichever tab was open last.
     if (peekVoiceLink()) return "voice";
@@ -119,7 +116,7 @@ function AgentDesk({ agentName, onOpenPlanner }: { agentName: string; onOpenPlan
           <span aria-hidden="true">💳</span> Sabre payments
         </button>
       </div>
-      <div role="tabpanel" id="dp-voice" aria-labelledby="dt-voice" hidden={tab !== "voice"}><VoiceInbox onOpenPlanner={onOpenPlanner} onNewCount={setFresh} /></div>
+      <div role="tabpanel" id="dp-voice" aria-labelledby="dt-voice" hidden={tab !== "voice"}><VoiceInbox onNewCount={setFresh} /></div>
       <div role="tabpanel" id="dp-sabre" aria-labelledby="dt-sabre" hidden={tab !== "sabre"}><PnrDesk agentName={agentName} /></div>
     </div>
   );

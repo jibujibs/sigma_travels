@@ -162,7 +162,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
         : returns.options.length === 0 ? <p className="note small">No return flights found for this one.</p>
         : <ol className="vf-list">{returns.options.map((b) => (
           <li key={b.id}><FlightRow cur={cur} o={b} seats={seats}>
-            <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, b)} onClick={() => add(o, b)}>{inList(o, b) ? "✓ Added" : "+ Add"}</button>
+            <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, b)} onClick={() => add(o, b)}>{inList(o, b) ? "✓ Added" : "Add to PDF"}</button>
           </FlightRow></li>))}</ol>}
     </div>);
   const action = (o: FlightOption, where: string) => roundTrip
@@ -335,7 +335,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
                         <li key={t.option.id}>
                           {roundTrip && t.back ? (
                             <FlightRow cur={cur} o={t.option} back={t.back} price={pickPrice(t)} why={t.reason} seats={seats}>
-                              <button className="btn solid small-btn" disabled={busy === "save" || full || inList(t.option, t.back)} onClick={() => add(t.option, t.back!)}>{inList(t.option, t.back) ? "✓ Added" : "+ Add"}</button>
+                              <button className="btn solid small-btn" disabled={busy === "save" || full || inList(t.option, t.back)} onClick={() => add(t.option, t.back!)}>{inList(t.option, t.back) ? "✓ Added" : "Add to PDF"}</button>
                             </FlightRow>
                           ) : <FlightRow cur={cur} o={t.option} why={t.reason} seats={seats}>{action(t.option, "top")}</FlightRow>}
                           {returnsPanel(t.option, "top")}
@@ -343,7 +343,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
                     </ol>
                     {roundTrip && (complete.length === top.length
                       ? <p className="hint small">Each pick is the whole trip: outbound and return together, price for the round trip.</p>
-                      : <p className="hint small">The return flight couldn't be loaded for {top.length - complete.length === 1 ? "one pick" : "some picks"}: press Choose return there, then + Add.</p>)}
+                      : <p className="hint small">The return flight couldn't be loaded for {top.length - complete.length === 1 ? "one pick" : "some picks"}: press Choose return there, then Add to PDF.</p>)}
                     {canFold && (folded ? (
                       <div className="vf-more">
                         <button type="button" className="btn small-btn" aria-expanded="false" onClick={() => setListOpen(true)}>▾ Show {all.length - top.length} more flight{all.length - top.length === 1 ? "" : "s"}</button>

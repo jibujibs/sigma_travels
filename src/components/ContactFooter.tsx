@@ -21,7 +21,7 @@ export function ContactFooter() {
   );
 }
 
-/** Customer tab: the "Talk to Sunny" card beside Find your booking. */
+/** Customer tab: the "Talk to Sunny" card beside the voice message. */
 export function TalkToSunny() {
   return (
     <section className="desk-hero talk-card" aria-labelledby="talk-h">

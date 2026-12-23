@@ -26,7 +26,7 @@ const detailCache = new Map<string, { v: VoiceRequest; key: string }>();
 const keyOf = (v: VoiceRequest) => [v.processing, v.searching, v.english, v.status, v.error ?? "", JSON.stringify(v.trip),
   v.flightsAt ?? v.flights?.search?.at ?? v.flights?.note ?? "", v.chosenAt ?? v.choice?.confirmedAt ?? ""].join("|");
 
-export function VoiceInbox({ onOpenPlanner, onNewCount }: { onOpenPlanner: (trip: VoiceTrip, from: string) => void; onNewCount?: (n: number) => void }) {
+export function VoiceInbox({ onNewCount }: { onNewCount?: (n: number) => void }) {
   const [items, setItemsRaw] = useState<VoiceRequest[] | null>(listCache);
   const setItems = useCallback((next: VoiceRequest[] | null | ((xs: VoiceRequest[] | null) => VoiceRequest[] | null)) => {
     setItemsRaw((xs) => {
@@ -192,8 +192,7 @@ export function VoiceInbox({ onOpenPlanner, onNewCount }: { onOpenPlanner: (trip
             )}
           </aside>
 
-          <Detail key={open.id} v={shownOpen} saving={saving === open.id} onStatus={(s) => void setStatus(open.id, s)} onRetry={() => void retry(open.id)}
-            onOpenPlanner={onOpenPlanner} onChange={update} />
+          <Detail key={open.id} v={shownOpen} saving={saving === open.id} onStatus={(s) => void setStatus(open.id, s)} onRetry={() => void retry(open.id)} onChange={update} />
         </div>
       )}
     </section>
@@ -215,9 +214,8 @@ function tripLine(t: VoiceTrip | null): string {
 }
 
 /** The open request: who, Call / Email / Status, the message with a play button, trip details and flights. */
-function Detail({ v, saving, onStatus, onRetry, onOpenPlanner, onChange }: {
-  v: VoiceRequest; saving: boolean; onStatus: (s: VoiceStatus) => void; onRetry: () => void;
-  onOpenPlanner: (trip: VoiceTrip, from: string) => void; onChange: (r: VoiceRequest) => void;
+function Detail({ v, saving, onStatus, onRetry, onChange }: {
+  v: VoiceRequest; saving: boolean; onStatus: (s: VoiceStatus) => void; onRetry: () => void; onChange: (r: VoiceRequest) => void;
 }) {
   const play = v.audioUrl ? <PlayButton src={v.audioUrl} name={v.name} /> : null;
   return (
@@ -272,7 +270,7 @@ function Detail({ v, saving, onStatus, onRetry, onOpenPlanner, onChange }: {
 
       {v.light && !v.processing && <p className="vf-finding" role="status"><span className="spin" aria-hidden="true" /> Loading flights and the recording…</p>}
       {!v.processing && !v.light && v.choice && <ChoiceCard c={v.choice} />}
-      {!v.processing && !v.light && <VoiceTripBox v={v} onOpenPlanner={(trip) => onOpenPlanner(trip, v.name)} onChange={onChange} />}
+      {!v.processing && !v.light && <VoiceTripBox v={v} onChange={onChange} />}
       {!v.processing && !v.light && v.english && <VoiceFlights key={`${v.id}:${JSON.stringify(v.trip)}`} v={v} onChange={onChange} />}
     </article>
   );
