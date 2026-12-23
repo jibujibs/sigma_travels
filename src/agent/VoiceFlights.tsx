@@ -167,7 +167,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
     </div>);
   const action = (o: FlightOption, where: string) => roundTrip
     ? <button className="btn small-btn" onClick={() => void loadReturns(o, where)} aria-expanded={returns?.forId === `${where}:${o.id}`}>{returns?.forId === `${where}:${o.id}` ? "Hide return flights" : "Choose return →"}</button>
-    : <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, null)} onClick={() => add(o, null)}>{inList(o, null) ? "✓ Added" : "+ Add"}</button>;
+    : <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, null)} onClick={() => add(o, null)}>{inList(o, null) ? "✓ Added" : "Add to PDF"}</button>;
   // Seats that pay: Google's price is for everyone; a lap infant costs little, so "per person" divides by adults + children.
   const seats = Math.max(1, (search?.query.adults ?? 1) + (search?.query.children ?? 0));
   // Every price in a search is in the starting airport's currency (older searches: rupees).
