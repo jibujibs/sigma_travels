@@ -9,7 +9,8 @@ export interface PlanState { brief: TripBrief; plan: TripPlan; sel: Selection; c
 export const FOOD_LABEL: Record<FoodStyle, string> = { street: "Street & local", mid: "Mixed", fine: "Fine dining" };
 const FOOD_X: Record<FoodStyle, number> = { street: 0.6, mid: 1, fine: 2.2 };
 
-export interface BuiltStop extends Stop { isClosed: boolean }
+/** src: the stop's place in the plan day, for Gemini's own stops (flights added from the chosen fares have none). */
+export interface BuiltStop extends Stop { isClosed: boolean; src?: number }
 export interface BuiltDay { title: string; date: Date; stops: BuiltStop[]; warn: number }
 
 /** What this plan contains (old saved trips have everything). */
@@ -43,6 +44,18 @@ export function bestReturn(plan: TripPlan): number {
   return opts.sort((a, b) => b.t - a.t)[0]?.i ?? 0;
 }
 
+/** The plan without one of a day's stops (the traveller doesn't want to go there). */
+export function removeStop(s: PlanState, day: number, src: number): PlanState {
+  const days = s.plan.days.map((d, i) => (i === day ? { ...d, stops: d.stops.filter((_, k) => k !== src) } : d));
+  return { ...s, plan: { ...s.plan, days } };
+}
+
+/** Puts a removed stop back where it was (Undo). */
+export function restoreStop(s: PlanState, day: number, src: number, stop: Stop): PlanState {
+  const days = s.plan.days.map((d, i) => (i === day ? { ...d, stops: [...d.stops.slice(0, src), stop, ...d.stops.slice(src)] } : d));
+  return { ...s, plan: { ...s.plan, days } };
+}
+
 export function picks(s: PlanState) {
   const p = s.plan;
   return {
@@ -66,7 +79,8 @@ export function buildDays(s: PlanState): BuiltDay[] {
   const dest = plan.destination.airport, home = homeCode(plan, brief.origin);
 
   return plan.days.map((d, i) => {
-    const stops: Stop[] = d.stops
+    const stops: (Stop & { src?: number })[] = d.stops
+      .map((x, src) => ({ ...x, src }))
       .filter((x) => useCar || x.kind !== "car")
       .map((x) => ({ ...x, kind: x.kind || "visit", name: sub(x.name), note: sub(x.note || "") }));
     if (i === 0 && out) stops.unshift({ time: out.depart, kind: "flight", name: `${out.airline} · ${out.route || home + " → " + dest}`, note: flightNote(out), closed: [] });

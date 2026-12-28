@@ -185,6 +185,10 @@ h2{font-family:var(--display);font-size:24px;margin:0;letter-spacing:-.01em;text
 .stop .nm{font-weight:600;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .stop .nt{color:var(--muted);font-size:15px}
 .stop.closed .nm .label{text-decoration:line-through;text-decoration-color:var(--sand)}
+.stop .rm{margin-left:auto;border:1px solid var(--line);background:none;border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer}
+.stop .rm:hover,.stop .rm:focus-visible{border-color:var(--teal);color:var(--teal)}
+.day .removed{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.day .removed .link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--teal);text-decoration:underline;cursor:pointer}
 .kind{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:5px;border:1px solid currentColor}
 .k-flight .kind{color:var(--gold)} .k-hotel .kind{color:var(--teal)} .k-car .kind{color:var(--muted)}
 .tips{margin:0;padding-left:20px;display:grid;gap:6px}

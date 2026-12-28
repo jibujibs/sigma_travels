@@ -1,8 +1,8 @@
 import { useState } from "react";
-import type { Flight } from "../../shared/types";
+import type { Flight, Stop } from "../../shared/types";
 import { addDays, DOW, fmtDate, iso, originCity, parseISO, planCur, todayUTC } from "../lib/format";
 import { money } from "../../shared/currency";
-import { buildDays, homeCode, needsList, picks, planNeeds, price, tripLength, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
+import { buildDays, homeCode, needsList, picks, planNeeds, price, removeStop, restoreStop, tripLength, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
 import { buildTripPdf } from "../lib/pdf";
 import { api } from "../lib/api";
 import { BudgetCheck } from "./BudgetCheck";
@@ -39,6 +39,8 @@ function FlightCard({ f, cur }: { f: Flight; cur: string }) {
 
 export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, toast, onSave, saved, cap, email = "", onAlert }: Props) {
   const [day, setDay] = useState(0);
+  // The last stop the traveller removed, so they can put it back.
+  const [removed, setRemoved] = useState<{ day: number; src: number; stop: Stop } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
   const [mailExtra, setMailExtra] = useState("");
@@ -223,7 +225,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
             <div className="sec-head"><h2 id="h-plan">Day-by-day plan</h2><p>Updates with your flight, hotel and car</p></div>
             <div className="days" role="tablist">
               {days.map((x, i) => (
-                <button key={i} role="tab" className={"day-tab" + (x.warn ? " has-warn" : "")} aria-selected={x === d} onClick={() => setDay(i)}>
+                <button key={i} role="tab" className={"day-tab" + (x.warn ? " has-warn" : "")} aria-selected={x === d} onClick={() => { setDay(i); setRemoved(null); }}>
                   Day {i + 1}<small>{fmtDate(x.date)}{x.warn ? " · ⚠" : ""}</small>
                 </button>))}
             </div>
@@ -236,11 +238,22 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
                     <div>
                       <div className="nm"><span className="label">{s.name}</span>
                         {s.kind !== "visit" && <span className="kind">{s.kind.toUpperCase()}</span>}
-                        {s.isClosed && <span className="tag warn">Closed {DOW[d.date.getUTCDay()]}days</span>}</div>
+                        {s.isClosed && <span className="tag warn">Closed {DOW[d.date.getUTCDay()]}days</span>}
+                        {s.kind === "visit" && s.src !== undefined && (
+                          <button type="button" className="rm" aria-label={`Remove ${s.name}`} title="Remove from the plan"
+                            onClick={() => {
+                              const di = days.indexOf(d), src = s.src!;
+                              setRemoved({ day: di, src, stop: state.plan.days[di].stops[src] });
+                              onChange(removeStop(state, di, src));
+                            }}>✕ Remove</button>)}</div>
                       {s.note && <div className="nt">{s.note}</div>}
                     </div>
                   </li>))}
               </ol>
+              {removed && removed.day === days.indexOf(d) && (
+                <p className="removed" role="status">Removed "{removed.stop.name}".{" "}
+                  <button type="button" className="link" onClick={() => { onChange(restoreStop(state, removed.day, removed.src, removed.stop)); setRemoved(null); }}>Undo</button>
+                </p>)}
             </article>
           </section>}
 
