@@ -82,7 +82,11 @@ export function buildDays(s: PlanState): BuiltDay[] {
   });
 }
 
-export interface QuoteLine { label: string; value: number; why: string }
+export interface QuoteLine {
+  label: string; value: number; why: string;
+  /** True for prices Gemini estimates from general knowledge (food, sights); labelled "Gemini estimate". */
+  ai?: boolean;
+}
 export function price(s: PlanState) {
   const { plan, brief } = s;
   const m = (n: number) => money(n, planCur(plan));
@@ -96,8 +100,8 @@ export function price(s: PlanState) {
   if (n.car && s.carOn && car && plan.car_days > 0) lines.push({ label: "Rental car", value: car.daily_inr * plan.car_days, why: `${m(car.daily_inr)} × ${plan.car_days} day${plan.car_days > 1 ? "s" : ""} · ${car.mode}` });
   if (n.itinerary) {
     const food = plan.food_per_person_day_inr * FOOD_X[s.food];
-    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day` });
-    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person` });
+    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day`, ai: true });
+    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person`, ai: true });
   }
   const total = lines.reduce((a, l) => a + l.value, 0);
   return { lines, total, perPerson: total / pax, rooms, nights, car, carTooSmall: n.car && s.carOn && !!car && pax > car.seats };

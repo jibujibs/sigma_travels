@@ -116,7 +116,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
       if (n.hotel && hotel) s += `\nHotel: ${hotel.name}${hotel.area ? ", " + hotel.area : ""} · ${inr(hotel.rate_inr)} / room / night\n`;
       if (n.car && state.carOn && car) s += `\nRental car: ${car.name}${car.company ? " · " + car.company : ""} · ${inr(car.daily_inr)} / day\n`;
     }
-    s += "\nEstimate\n"; q.lines.forEach((l) => { s += `  ${l.label}: ${inr(l.value)}\n`; });
+    s += "\nEstimate\n"; q.lines.forEach((l) => { s += `  ${l.label}: ${inr(l.value)}${l.ai ? " (Gemini estimate)" : ""}\n`; });
     s += `  Total: ${inr(q.total)} (${inr(q.perPerson)} per person)\nEstimates only, subject to availability.`;
     return s;
   }
@@ -255,7 +255,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
         <aside className="quote" id="quote" aria-labelledby="h-quote">
           <h2 id="h-quote">Your quote</h2>
           <dl className="lines">
-            {q.lines.map((l) => <div className="line" key={l.label}><dt>{l.label}</dt><dd>{inr(l.value)}</dd><span className="why">{l.why}</span></div>)}
+            {q.lines.map((l) => <div className="line" key={l.label}><dt>{l.label}</dt><dd>{inr(l.value)}</dd><span className="why">{l.why}{l.ai && <span className="badge ai-est">Gemini estimate</span>}</span></div>)}
           </dl>
           <div className="grand"><span>Total</span><span className="v mono">{inr(q.total)}</span></div>
           <p className="fine">{pp}</p>

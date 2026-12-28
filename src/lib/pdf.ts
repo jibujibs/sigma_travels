@@ -181,7 +181,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
   heading("Estimated cost");
   table(
     [{ h: "Item", w: 0.24 }, { h: "How it adds up", w: 0.52 }, { h: "Amount", w: 0.24, align: "right" }],
-    [...q.lines.map((l) => [l.label, l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
+    [...q.lines.map((l) => [l.label, l.ai ? `${l.why} · Gemini estimate` : l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
     { boldLast: true },
   );
 
