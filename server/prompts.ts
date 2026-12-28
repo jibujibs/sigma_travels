@@ -44,9 +44,10 @@ Traveller's home airport (background only, not part of the request): ${origin ||
    specific = true only when the request asks for some of these parts and not a whole trip ("flights to Dubai", "hotels in Dubai", "Dubai flight and hotel"). Then set only the asked parts to true.
    specific = false when it asks for a vacation, holiday, trip, tour, visit, "N days in" a place, a full plan, or names only a place or an idea. Then set all four to true.
 3. origin: only if the request itself says where the traveller flies FROM ("from Trivandrum", "Trivandrum to Dubai", "flying out of London"), give that city and its main airport IATA code. Use null if the request doesn't say; never use the home airport line above as origin.
+4. unknown_place: if the request seems to name a specific place to travel to (a city, town, area, island or landmark) but you cannot identify it, copy those words exactly as typed. Use null when you identified the place, or when the request names no place at all: an idea or a kind of trip ("quiet beach with good food", "honeymoon", "somewhere cold") is not a place.
 
 Reply with only JSON:
-{"destination":{"city":"","country":"","airport":"IATA"} or null,"origin":{"city":"","airport":"IATA"} or null,"specific":false,"needs":{"flights":true,"hotel":true,"car":true,"itinerary":true}}`;
+{"destination":{"city":"","country":"","airport":"IATA"} or null,"origin":{"city":"","airport":"IATA"} or null,"specific":false,"needs":{"flights":true,"hotel":true,"car":true,"itinerary":true},"unknown_place":null}`;
 }
 
 export function planPrompt(b: TripBrief, d: { city: string; country: string; airport: string }, needs: Needs = ALL_NEEDS): string {

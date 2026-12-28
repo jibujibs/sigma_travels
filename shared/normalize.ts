@@ -114,7 +114,8 @@ export function normalizeIntent(raw: unknown): Intent {
   const n = obj(r.needs);
   const needs: Needs = { flights: n.flights === true, hotel: n.hotel === true, car: n.car === true, itinerary: n.itinerary === true };
   const any = needs.flights || needs.hotel || needs.car || needs.itinerary;
-  return { destination, origin, needs: r.specific === true && any ? needs : null };
+  const unknown = destination ? "" : str(r.unknown_place).replace(/\s+/g, " ").slice(0, 80);
+  return { destination, origin, needs: r.specific === true && any ? needs : null, unknownPlace: unknown && unknown.toLowerCase() !== "null" ? unknown : null };
 }
 
 /**

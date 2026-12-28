@@ -50,9 +50,11 @@ interface Props {
   onApplyNeeds?: () => void;
   /** One line explaining what was understood from the request, e.g. "Showing flights only, as you asked." */
   understood?: string;
+  /** Asks for a nearby place when the one typed couldn't be found (shown under Where to). */
+  notice?: string;
 }
 
-export function IdeaForm({ brief, onChange, onSubmit, busy, error, originError, onApplyNeeds, understood }: Props) {
+export function IdeaForm({ brief, onChange, onSubmit, busy, error, originError, onApplyNeeds, understood, notice }: Props) {
   const [focused, setFocused] = useState(false);
   const typed = useTypewriter(!focused && !brief.idea);
   const set = <K extends keyof TripBrief>(k: K, v: TripBrief[K]) => onChange({ ...brief, [k]: v });
@@ -100,7 +102,8 @@ export function IdeaForm({ brief, onChange, onSubmit, busy, error, originError, 
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(); } }} />
             {brief.idea && <button type="button" className="clear" onClick={() => set("idea", "")}>✕ Clear</button>}
           </div>
-          {error && <p className="err-text">{error}</p>}
+          {error && <p className="err-text" role="alert">{error}</p>}
+          {notice && !error && <p className="note" role="status">{notice}</p>}
           <span className="lbl sp">Or pick a famous spot</span>
           <div className="chips">
             {SPOTS.map((s) => <button type="button" key={s} className="chip spot" aria-pressed={brief.idea === s} onClick={() => set("idea", s)}>{s}</button>)}

@@ -21,6 +21,8 @@ export const POST = handle(async (request) => {
   return json({
     ...intent,
     destination,
+    // Only unknown when no place was found at all, from Gemini or from the typed words.
+    unknownPlace: destination ? null : intent.unknownPlace ?? null,
     origin: from ?? intent.origin ?? null,
     budget: budgetFromText(idea),
     model: read?.model ?? "",
