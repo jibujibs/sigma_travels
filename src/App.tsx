@@ -97,9 +97,6 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
   // True once the traveller ticks "I need" boxes by hand; a request that names no specific parts then keeps their ticks.
   const [needsTouched, setNeedsTouched] = useState(false);
   const [understood, setUnderstood] = useState<string>();
-  // A place the AI couldn't identify: first ask for a nearby place, then show an error (only when no interest is picked).
-  const [placeNotice, setPlaceNotice] = useState<string>();
-  const unknownTries = useRef(0);
 
   const refreshTrips = useCallback(async () => {
     try {
@@ -154,7 +151,6 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
       return;
     }
     setUnderstood(undefined);
-    setPlaceNotice(undefined);
     const formNeeds = needsTouched ? needsOf(brief) : { ...ALL_NEEDS };
     let b: TripBrief = { ...brief, needs: formNeeds };
     let place: Place | null = null;
@@ -168,21 +164,16 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
         catch (e) { if ((e as Error).name === "AbortError") throw e; console.warn("Couldn't read the request:", (e as Error).message); return failed; }
       });
       if (!intent) return; // stopped
-      if (!intent.destination && intent.unknownPlace && brief.interests.length === 0) {
-        // Clear what the last search showed, so only the message is on screen.
+      if (!intent.destination && intent.kind === "unknown") {
+        // Not a place the AI knows (even with interests ticked): clear the last search and say so.
         setRecs(null);
         setPlanState(null);
         setError(null);
-        unknownTries.current += 1;
-        if (unknownTries.current === 1) {
-          setPlaceNotice(`We couldn't find "${intent.unknownPlace}". Add a nearby city or famous spot, for example "${intent.unknownPlace} near Munnar", then press Plan my trip again.`);
-        } else {
-          setFormError("We couldn't find this place or famous spot. Check the spelling, or pick a famous spot above.");
-        }
+        const typed = brief.idea.trim().replace(/\s+/g, " ").slice(0, 60);
+        setFormError(`We couldn't find "${typed}". Check the spelling, add a nearby city or famous spot, or pick a famous spot above.`);
         document.getElementById("idea")?.focus();
         return;
       }
-      unknownTries.current = 0;
       setCap(intent.budget ?? null);
       const notes: string[] = [];
       // The city the request says they fly from always beats the home airport in the From box.
@@ -342,7 +333,6 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
         error={formError}
         originError={originError}
         understood={understood}
-        notice={placeNotice}
         onApplyNeeds={planState && !sameNeeds(needsOf(brief), planNeeds(planState)) ? applyNeeds : undefined}
       />
 

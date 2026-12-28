@@ -114,8 +114,9 @@ export function normalizeIntent(raw: unknown): Intent {
   const n = obj(r.needs);
   const needs: Needs = { flights: n.flights === true, hotel: n.hotel === true, car: n.car === true, itinerary: n.itinerary === true };
   const any = needs.flights || needs.hotel || needs.car || needs.itinerary;
-  const unknown = destination ? "" : str(r.unknown_place).replace(/\s+/g, " ").slice(0, 80);
-  return { destination, origin, needs: r.specific === true && any ? needs : null, unknownPlace: unknown && unknown.toLowerCase() !== "null" ? unknown : null };
+  // Suggestions only when the AI clearly says "idea"; when unsure it is "unknown".
+  const kind = destination ? "place" : str(r.request_type).toLowerCase() === "idea" ? "idea" : "unknown";
+  return { destination, origin, needs: r.specific === true && any ? needs : null, kind };
 }
 
 /**

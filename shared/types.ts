@@ -110,8 +110,8 @@ export interface Intent {
   /** A budget per person typed in the request ("under $1000"); null when none. */
   budget?: { amount: number; currency: string } | null;
   needs: Needs | null; // null when the text doesn't ask for anything specific
-  /** Words that look like a place the AI could not identify ("Xyzabc"); null when a place was found or none was named. */
-  unknownPlace?: string | null;
+  /** place = a place was found; idea = a kind of trip, no place; unknown = not a place the AI could identify ("xyz"). */
+  kind?: "place" | "idea" | "unknown";
 }
 export interface IntentResponse extends Intent {
   model: string;
