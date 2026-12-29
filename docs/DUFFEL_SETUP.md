@@ -67,6 +67,11 @@ Vercel → **Deployments** → open the latest Preview deployment → **⋯ → 
 1. **Voice request:** open a voice request on the Agent desk and press **Search**. The results should come from Duffel (the link under the results says "Compare on Google Flights").
 2. **Trip Planner:** plan a trip (for example, Kochi to Singapore). Flights, Hotel and Rental car should show **LIVE PRICE**. Press **Show more**.
 3. **PDF and email:** save the PDF and check the labels.
+**What test mode can show (found in testing):**
+- **Flights:** any route. Results include "Duffel Airways", Duffel's test airline, with test prices.
+- **Cars:** Duffel's test cars ("Duffel Test Drive") exist only at Duffel's test location, Henderson Island. A real city such as Singapore finds nothing, so the planner shows Gemini's estimate for the car. Real cars appear with a live token.
+- **Hotels:** need Stays enabled on the account. Until then, Duffel answers 403 and the planner shows Gemini's estimate.
+
 4. If a part shows **GEMINI ESTIMATE** instead, Duffel didn't return that part. Check the Vercel logs for lines starting with `[duffel planner]`.
 
 ### To check at final testing
