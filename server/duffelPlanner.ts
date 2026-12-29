@@ -85,7 +85,7 @@ interface Point { latitude: number; longitude: number }
 
 /** The destination airport (for car pick-up) and city (for hotels), from Duffel Places. */
 async function whereIs(city: string, airport: string): Promise<{ airport: Point | null; city: Point | null }> {
-  const found = await duffelCall<Place[]>("GET", `/places/suggestions?name=${encodeURIComponent(airport || city)}`);
+  const found = await duffelCall<Place[]>("GET", `/places/suggestions?query=${encodeURIComponent(airport || city)}`);
   const point = (p?: Place): Point | null => (p && typeof p.latitude === "number" && typeof p.longitude === "number" ? { latitude: p.latitude, longitude: p.longitude } : null);
   const code = airport.toUpperCase();
   const ap = found.find((p) => p.type === "airport" && p.iata_code === code) ?? found.find((p) => p.type === "airport");
@@ -182,7 +182,12 @@ export async function liveParts(b: TripBrief, dest: { city: string; airport: str
   const home = homeAirport(b.origin), to = dest.airport.toUpperCase();
   const days = Math.max(1, b.days), start = b.start, end = addDays(start, days - 1);
   const nights = Math.max(1, days - 1), rooms = Math.ceil(b.pax / 2);
-  const soft = <T>(label: string, p: Promise<T>) => p.catch((e) => { console.warn(`[duffel planner] ${label} failed, Gemini's estimate stays: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
+  const soft = <T>(label: string, p: Promise<T>) => p.then((r) => {
+    const n = (r as { list?: unknown[] } | undefined)?.list?.length;
+    if (n === 0) console.warn(`[duffel planner] ${label}: Duffel found nothing, Gemini's estimate stays`);
+    else if (n) console.log(`[duffel planner] ${label}: ${n} from Duffel`);
+    return r;
+  }, (e) => { console.warn(`[duffel planner] ${label} failed, Gemini's estimate stays: ${e instanceof Error ? e.message : String(e)}`); return undefined; });
 
   const where = needs.hotel || needs.car ? soft("places", whereIs(dest.city, to)) : Promise.resolve(undefined);
   const [outbound, back, hotels, carList] = await Promise.all([
