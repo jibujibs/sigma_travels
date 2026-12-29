@@ -1,7 +1,7 @@
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import { addDays, fmtDate, fmtLong, originCity, parseISO, planCur } from "./format";
 import { moneyPdf } from "../../shared/currency";
-import { buildDays, FOOD_LABEL, homeCode, needsList, picks, planNeeds, price, tripLength, type PlanState } from "./trip";
+import { buildDays, FOOD_LABEL, homeCode, needsList, picks, planNeeds, price, SOURCE_LABEL, tripLength, type PlanState } from "./trip";
 
 export { safe } from "../../shared/pdfText";
 import { safe } from "../../shared/pdfText";
@@ -181,7 +181,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
   heading("Estimated cost");
   table(
     [{ h: "Item", w: 0.24 }, { h: "How it adds up", w: 0.52 }, { h: "Amount", w: 0.24, align: "right" }],
-    [...q.lines.map((l) => [l.label, l.ai ? `${l.why} · Gemini estimate` : l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
+    [...q.lines.map((l) => [l.label, l.src ? `${l.why} · ${SOURCE_LABEL[l.src]}` : l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
     { boldLast: true },
   );
 

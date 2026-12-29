@@ -51,14 +51,18 @@ export interface Flight {
   duration: string;
   stops: string;
   fare_inr: number; // per person, one way
+  /** A live price from Duffel; missing = Gemini's estimate. */
+  live?: boolean;
 }
 
 export interface Hotel {
   name: string;
   area: string;
   tier: string;
-  rate_inr: number; // per room per night, before tax
+  rate_inr: number; // per room per night: before tax for Gemini's estimate, taxes included for a live (Duffel) price
   why: string;
+  /** A live price from Duffel Stays (taxes included); missing = Gemini's estimate. */
+  live?: boolean;
 }
 
 export interface Car {
@@ -68,6 +72,8 @@ export interface Car {
   daily_inr: number;
   mode: string; // Self-drive | With driver
   includes: string;
+  /** A live price from Duffel Cars; missing = Gemini's estimate. */
+  live?: boolean;
 }
 
 export type StopKind = "visit" | "hotel" | "car" | "flight";

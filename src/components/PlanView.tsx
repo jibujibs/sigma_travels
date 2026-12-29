@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Flight, Stop } from "../../shared/types";
 import { addDays, DOW, fmtDate, iso, originCity, parseISO, planCur, todayUTC } from "../lib/format";
 import { money } from "../../shared/currency";
-import { buildDays, homeCode, needsList, picks, planNeeds, price, removeStop, restoreStop, tripLength, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
+import { buildDays, homeCode, needsList, picks, planNeeds, price, removeStop, restoreStop, SOURCE_LABEL, tripLength, type PriceSource, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
 import { buildTripPdf } from "../lib/pdf";
 import { api } from "../lib/api";
 import { BudgetCheck } from "./BudgetCheck";
@@ -39,6 +39,20 @@ function FlightCard({ f, cur }: { f: Flight; cur: string }) {
 
 export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, toast, onSave, saved, cap, email = "", onAlert }: Props) {
   const [day, setDay] = useState(0);
+  // Live (Duffel) lists show the 3 cheapest first; "Show more" opens up to 10. Keyed by list.
+  const [more, setMore] = useState<Record<string, boolean>>({});
+  // A new plan (new flights, hotels or cars) starts with the short lists again.
+  useEffect(() => setMore({}), [state.plan.flights, state.plan.hotels, state.plan.cars]);
+  function visible<T extends { live?: boolean }>(key: string, list: T[], selected: number) {
+    const live = list.some((x) => x.live);
+    const all = !live || more[key];
+    const idx = list.map((_, i) => i).filter((i) => all || i < 3 || i === selected);
+    return { idx, hidden: list.length - idx.length };
+  }
+  const moreButton = (key: string, hidden: number) => hidden > 0 && (
+    <button type="button" className="btn show-more" onClick={() => setMore((m) => ({ ...m, [key]: true }))}>Show more ({hidden})</button>);
+  const srcTag = (s: PriceSource) => <span className={`badge price-src ${s}`}>{SOURCE_LABEL[s]}</span>;
+  const listSrc = (list: { live?: boolean }[]): PriceSource => (list.length && list.every((x) => x.live) ? "live" : "ai");
   // The last stop the traveller removed, so they can put it back.
   const [removed, setRemoved] = useState<{ day: number; src: number; stop: Stop } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -118,7 +132,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
       if (n.hotel && hotel) s += `\nHotel: ${hotel.name}${hotel.area ? ", " + hotel.area : ""} · ${inr(hotel.rate_inr)} / room / night\n`;
       if (n.car && state.carOn && car) s += `\nRental car: ${car.name}${car.company ? " · " + car.company : ""} · ${inr(car.daily_inr)} / day\n`;
     }
-    s += "\nEstimate\n"; q.lines.forEach((l) => { s += `  ${l.label}: ${inr(l.value)}${l.ai ? " (Gemini estimate)" : ""}\n`; });
+    s += "\nEstimate\n"; q.lines.forEach((l) => { s += `  ${l.label}: ${inr(l.value)}${l.src ? ` (${SOURCE_LABEL[l.src]})` : ""}\n`; });
     s += `  Total: ${inr(q.total)} (${inr(q.perPerson)} per person)\nEstimates only, subject to availability.`;
     return s;
   }
@@ -173,37 +187,45 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
           </div>}
 
           {n.flights && <section aria-labelledby="h-flights">
-            <div className="sec-head"><h2 id="h-flights">Flights</h2><p>Per person, one way</p></div>
+            <div className="sec-head"><h2 id="h-flights">Flights {srcTag(listSrc([...plan.flights.outbound, ...plan.flights.return]))}</h2><p>Per person, one way</p></div>
             {cap && <BudgetCheck state={state} cap={cap} email={email} onAlert={(a) => onAlert?.(a)} />}
             <div className="sub">Day 1 · {plan.flights.outbound[0]?.route || "Outbound"}</div>
-            <div className="opts">{plan.flights.outbound.map((f, i) => <button key={i} className="opt" aria-pressed={sel.out === i} onClick={() => pick("out", i)}><FlightCard f={f} cur={planCur(plan)} /></button>)}</div>
+            {(() => { const v = visible("out", plan.flights.outbound, sel.out); return <>
+              <div className="opts">{v.idx.map((i) => { const f = plan.flights.outbound[i]; return <button key={i} className="opt" aria-pressed={sel.out === i} onClick={() => pick("out", i)}><FlightCard f={f} cur={planCur(plan)} /></button>; })}</div>
+              {moreButton("out", v.hidden)}</>; })()}
             <div className="sub">Day {len} · {fmtDate(end)} · {plan.flights.return[0]?.route || "Return"}</div>
-            <div className="opts">{plan.flights.return.map((f, i) => <button key={i} className="opt" aria-pressed={sel.ret === i} onClick={() => pick("ret", i)}><FlightCard f={f} cur={planCur(plan)} /></button>)}</div>
+            {(() => { const v = visible("ret", plan.flights.return, sel.ret); return <>
+              <div className="opts">{v.idx.map((i) => { const f = plan.flights.return[i]; return <button key={i} className="opt" aria-pressed={sel.ret === i} onClick={() => pick("ret", i)}><FlightCard f={f} cur={planCur(plan)} /></button>; })}</div>
+              {moreButton("ret", v.hidden)}</>; })()}
           </section>}
 
           {n.hotel && <section aria-labelledby="h-hotel">
-            <div className="sec-head"><h2 id="h-hotel">Hotel</h2><p>{q.nights} night{q.nights > 1 ? "s" : ""} · {q.rooms} room{q.rooms > 1 ? "s" : ""} for {brief.pax}{plan.hotel_tax_pct ? ` · ${plan.hotel_tax_pct}% tax added in quote` : ""}</p></div>
-            <div className="opts">{plan.hotels.map((h, i) => (
+            <div className="sec-head"><h2 id="h-hotel">Hotel {srcTag(listSrc(plan.hotels))}</h2><p>{q.nights} night{q.nights > 1 ? "s" : ""} · {q.rooms} room{q.rooms > 1 ? "s" : ""} for {brief.pax}{listSrc(plan.hotels) === "live" ? " · taxes included" : plan.hotel_tax_pct ? ` · ${plan.hotel_tax_pct}% tax added in quote` : ""}</p></div>
+            {(() => { const v = visible("hotel", plan.hotels, sel.hotel); return <>
+            <div className="opts">{v.idx.map((i) => plan.hotels[i]).map((h, k) => { const i = v.idx[k]; return (
               <button key={i} className="opt" aria-pressed={sel.hotel === i} onClick={() => pick("hotel", i)}>
                 {h.tier && <span className="tag">{h.tier}</span>}
                 <span className="name">{h.name}</span><span className="meta">{h.area}</span>
                 <span className="price">{inr(h.rate_inr)} <span className="meta">/ room / night</span></span>
                 {h.why && <span className="meta">{h.why}</span>}
-              </button>))}
+              </button>); })}
             </div>
+            {moreButton("hotel", v.hidden)}</>; })()}
           </section>}
 
           {n.car && <section aria-labelledby="h-car">
-            <div className="sec-head"><h2 id="h-car">Rental car</h2><p>{plan.car_days ? (n.itinerary ? `Needed on ${plan.car_days} of ${len} days. ` : `Priced for ${plan.car_days} day${plan.car_days > 1 ? "s" : ""}. `) : "Not needed on this trip. "}{plan.car_note}</p></div>
-            <div className="opts" style={{ opacity: state.carOn ? 1 : 0.45 }}>{plan.cars.map((c, i) => (
+            <div className="sec-head"><h2 id="h-car">Rental car {srcTag(listSrc(plan.cars))}</h2><p>{plan.car_days ? (n.itinerary ? `Needed on ${plan.car_days} of ${len} days. ` : `Priced for ${plan.car_days} day${plan.car_days > 1 ? "s" : ""}. `) : "Not needed on this trip. "}{plan.car_note}</p></div>
+            {(() => { const v = visible("car", plan.cars, sel.car); return <>
+            <div className="opts" style={{ opacity: state.carOn ? 1 : 0.45 }}>{v.idx.map((i) => plan.cars[i]).map((c, k) => { const i = v.idx[k]; return (
               <button key={i} className="opt" aria-pressed={sel.car === i} onClick={() => pick("car", i)}>
                 <span className="tag">{c.mode}</span><span className="name">{c.name}</span>
                 <span className="meta">{c.company}{c.company ? " · " : ""}up to {c.seats}</span>
                 <span className="price">{inr(c.daily_inr)} <span className="meta">/ day</span></span>
                 {c.includes && <span className="meta">{c.includes}</span>}
                 {brief.pax > c.seats && <span className="tag warn">Too small for {brief.pax}</span>}
-              </button>))}
+              </button>); })}
             </div>
+            {moreButton("car", v.hidden)}</>; })()}
           </section>}
 
           {n.itinerary && <section aria-labelledby="h-extras">
@@ -268,7 +290,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
         <aside className="quote" id="quote" aria-labelledby="h-quote">
           <h2 id="h-quote">Your quote</h2>
           <dl className="lines">
-            {q.lines.map((l) => <div className="line" key={l.label}><dt>{l.label}</dt><dd>{inr(l.value)}</dd><span className="why">{l.why}{l.ai && <span className="badge ai-est">Gemini estimate</span>}</span></div>)}
+            {q.lines.map((l) => <div className="line" key={l.label}><dt>{l.label}</dt><dd>{inr(l.value)}</dd><span className="why">{l.why}{l.src && <span className={`badge price-src ${l.src}`}>{SOURCE_LABEL[l.src]}</span>}</span></div>)}
           </dl>
           <div className="grand"><span>Total</span><span className="v mono">{inr(q.total)}</span></div>
           <p className="fine">{pp}</p>

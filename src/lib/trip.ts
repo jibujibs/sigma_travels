@@ -96,10 +96,14 @@ export function buildDays(s: PlanState): BuiltDay[] {
   });
 }
 
+export type PriceSource = "live" | "ai";
+export const SOURCE_LABEL: Record<PriceSource, string> = { live: "Live price", ai: "Gemini estimate" };
+const src = (...items: ({ live?: boolean } | undefined)[]): PriceSource => (items.every((x) => x?.live) ? "live" : "ai");
+
 export interface QuoteLine {
   label: string; value: number; why: string;
-  /** True for prices Gemini estimates from general knowledge (food, sights); labelled "Gemini estimate". */
-  ai?: boolean;
+  /** Where the price comes from: "live" = Duffel ("Live price"), "ai" = Gemini's estimate ("Gemini estimate"). */
+  src?: PriceSource;
 }
 export function price(s: PlanState) {
   const { plan, brief } = s;
@@ -108,14 +112,15 @@ export function price(s: PlanState) {
   const n = planNeeds(s), len = tripLength(s);
   const pax = brief.pax, rooms = Math.ceil(pax / 2), nights = Math.max(1, len - 1);
   const lines: QuoteLine[] = [];
-  if (n.flights && out && ret) lines.push({ label: "Flights", value: (out.fare_inr + ret.fare_inr) * pax, why: `${m(out.fare_inr)} + ${m(ret.fare_inr)} × ${pax} adult${pax > 1 ? "s" : ""}` });
-  const tax = plan.hotel_tax_pct / 100;
-  if (n.hotel && hotel) lines.push({ label: "Hotel", value: hotel.rate_inr * rooms * nights * (1 + tax), why: `${m(hotel.rate_inr)} × ${rooms} room${rooms > 1 ? "s" : ""} × ${nights} night${nights > 1 ? "s" : ""}${tax ? ` + ${plan.hotel_tax_pct}% tax` : ""}` });
-  if (n.car && s.carOn && car && plan.car_days > 0) lines.push({ label: "Rental car", value: car.daily_inr * plan.car_days, why: `${m(car.daily_inr)} × ${plan.car_days} day${plan.car_days > 1 ? "s" : ""} · ${car.mode}` });
+  if (n.flights && out && ret) lines.push({ label: "Flights", value: (out.fare_inr + ret.fare_inr) * pax, why: `${m(out.fare_inr)} + ${m(ret.fare_inr)} × ${pax} adult${pax > 1 ? "s" : ""}`, src: src(out, ret) });
+  // A live (Duffel) hotel price already includes taxes; Gemini's estimate is before tax.
+  const tax = hotel?.live ? 0 : plan.hotel_tax_pct / 100;
+  if (n.hotel && hotel) lines.push({ label: "Hotel", value: hotel.rate_inr * rooms * nights * (1 + tax), why: `${m(hotel.rate_inr)} × ${rooms} room${rooms > 1 ? "s" : ""} × ${nights} night${nights > 1 ? "s" : ""}${hotel.live ? " · taxes included" : tax ? ` + ${plan.hotel_tax_pct}% tax` : ""}`, src: src(hotel) });
+  if (n.car && s.carOn && car && plan.car_days > 0) lines.push({ label: "Rental car", value: car.daily_inr * plan.car_days, why: `${m(car.daily_inr)} × ${plan.car_days} day${plan.car_days > 1 ? "s" : ""} · ${car.mode}`, src: src(car) });
   if (n.itinerary) {
     const food = plan.food_per_person_day_inr * FOOD_X[s.food];
-    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day`, ai: true });
-    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person`, ai: true });
+    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day`, src: "ai" });
+    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person`, src: "ai" });
   }
   const total = lines.reduce((a, l) => a + l.value, 0);
   return { lines, total, perPerson: total / pax, rooms, nights, car, carTooSmall: n.car && s.carOn && !!car && pax > car.seats };

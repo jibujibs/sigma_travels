@@ -84,8 +84,8 @@ export function normalizeRecommendations(raw: unknown): Recommendation[] {
   });
 }
 
-function flights(v: unknown): Flight[] {
-  return arr(v).slice(0, 4).map((x) => {
+function flights(v: unknown, trustLive: boolean): Flight[] {
+  return arr(v).slice(0, 10).map((x) => {
     const f = obj(x);
     return {
       airline: str(f.airline, "Airline"),
@@ -96,6 +96,7 @@ function flights(v: unknown): Flight[] {
       duration: str(f.duration),
       stops: str(f.stops, "Nonstop"),
       fare_inr: amount(f, "fare"),
+      ...(trustLive && f.live === true ? { live: true } : {}),
     };
   });
 }
@@ -124,21 +125,23 @@ export function normalizeIntent(raw: unknown): Intent {
  * currency: the prices' currency (the From airport's); when omitted it is read from the plan, and plans
  * saved before currencies were added are in rupees.
  */
-export function normalizePlan(raw: unknown, days: number, needsIn?: Needs, currencyIn?: string): TripPlan {
+export function normalizePlan(raw: unknown, days: number, needsIn?: Needs, currencyIn?: string, trustLive = true): TripPlan {
   const p = obj(raw);
   const priceCurrency = (currencyIn || str(p.price_currency) || "INR").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "INR";
   const needs = needsIn ?? needsOf(p as { needs?: Partial<Needs> });
   const d = obj(p.destination);
   const fl = obj(p.flights);
-  const hotels: Hotel[] = arr(p.hotels).slice(0, 5).map((x) => {
+  // live: a Duffel price, kept when a saved plan is re-checked; never taken from Gemini's answer (trustLive false).
+  const live = (x: Record<string, unknown>) => (trustLive && x.live === true ? { live: true as const } : {});
+  const hotels: Hotel[] = arr(p.hotels).slice(0, 10).map((x) => {
     const h = obj(x);
-    return { name: str(h.name, "Hotel"), area: str(h.area), tier: str(h.tier), rate_inr: amount(h, "rate"), why: str(h.why) };
+    return { name: str(h.name, "Hotel"), area: str(h.area), tier: str(h.tier), rate_inr: amount(h, "rate"), why: str(h.why), ...live(h) };
   });
-  const cars: Car[] = arr(p.cars).slice(0, 4).map((x) => {
+  const cars: Car[] = arr(p.cars).slice(0, 10).map((x) => {
     const c = obj(x);
     return {
       name: str(c.name, "Car"), company: str(c.company), seats: Math.round(num(c.seats, 4)),
-      daily_inr: amount(c, "daily"), mode: str(c.mode, "Self-drive"), includes: str(c.includes),
+      daily_inr: amount(c, "daily"), mode: str(c.mode, "Self-drive"), includes: str(c.includes), ...live(c),
     };
   });
   const planDays: PlanDay[] = arr(p.days).slice(0, days).map((x) => {
@@ -156,7 +159,7 @@ export function normalizePlan(raw: unknown, days: number, needsIn?: Needs, curre
   const plan: TripPlan = {
     needs,
     destination: { city: str(d.city, "Destination"), country: str(d.country), airport: cityCode(str(d.city), d.airport), currency: str(d.currency), summary: str(d.summary) },
-    flights: needs.flights ? { outbound: flights(fl.outbound), return: flights(fl.return) } : { outbound: [], return: [] },
+    flights: needs.flights ? { outbound: flights(fl.outbound, trustLive), return: flights(fl.return, trustLive) } : { outbound: [], return: [] },
     hotels: needs.hotel ? hotels : [],
     hotel_tax_pct: needs.hotel ? Math.min(40, Math.max(0, Number(p.hotel_tax_pct) || 0)) : 0,
     cars: needs.car ? cars : [],

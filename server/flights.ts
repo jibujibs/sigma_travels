@@ -5,7 +5,7 @@ import { duffelConfigured, duffelReturns, duffelSearch, isDuffelToken } from "./
 
 /**
  * Flight search for voice requests. Duffel when DUFFEL_ACCESS_TOKEN is set (BR-VB-10, server/duffel.ts);
- * otherwise Google Flights results through SerpApi (https://serpapi.com/google-flights-api), as before.
+ * otherwise, or when the Duffel search fails, Google Flights results through SerpApi (https://serpapi.com/google-flights-api).
  * Keys are read on the server only; each SerpApi call uses one search from the SerpApi plan (250 a month).
  */
 const ENDPOINT = "https://serpapi.com/search.json";
@@ -105,7 +105,14 @@ function toList(body: RawResponse): FlightOption[] {
 }
 
 export async function searchFlights(q: FlightQuery, auto = false): Promise<FlightSearch> {
-  if (duffelConfigured()) return duffelSearch(q, auto);
+  if (duffelConfigured()) {
+    try { return await duffelSearch(q, auto); }
+    catch (e) {
+      // SerpApi stays as the backup (decided at final testing whether to remove it).
+      if (!serpConfigured()) throw e;
+      console.warn(`[flights] Duffel search failed, using Google Flights through SerpApi: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const body = await call(params(q));
   const range = body.price_insights?.typical_price_range;
   return {

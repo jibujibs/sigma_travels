@@ -54,7 +54,8 @@ Reply with only JSON:
 {"destination":{"city":"","country":"","airport":"IATA"} or null,"origin":{"city":"","airport":"IATA"} or null,"specific":false,"needs":{"flights":true,"hotel":true,"car":true,"itinerary":true},"request_type":"place|idea|unknown"}`;
 }
 
-export function planPrompt(b: TripBrief, d: { city: string; country: string; airport: string }, needs: Needs = ALL_NEEDS): string {
+/** fx: when the planner uses live Duffel prices, the currencies Gemini also gives exchange rates for (same call). */
+export function planPrompt(b: TripBrief, d: { city: string; country: string; airport: string }, needs: Needs = ALL_NEEDS, fx: { codes: string[]; into: string } | null = null): string {
   const full = needs.flights && needs.hotel && needs.car && needs.itinerary;
   const parts = [needs.flights && "flights", needs.hotel && "a hotel", needs.car && "a rental car", needs.itinerary && "a day-by-day plan"].filter(Boolean).join(", ");
   const where = `${d.city}${d.country ? ", " + d.country : ""}${d.airport ? " (" + d.airport + ")" : ""}`;
@@ -79,6 +80,10 @@ export function planPrompt(b: TripBrief, d: { city: string; country: string; air
     rules.push(`- ${needs.hotel || needs.car ? `Use the tokens ${[needs.hotel && "{hotel}", needs.car && "{car}"].filter(Boolean).join(" and ")} in stop names or notes instead of a specific ${[needs.hotel && "hotel", needs.car && "car"].filter(Boolean).join(" or ")} name (e.g. ${needs.hotel ? `"Check in · {hotel}"` : `note "{car}"`}). ` : "Do not add hotel or car stops. "}Use kind "hotel" for check-in/out, "car" for pickup/drop, "visit" for sights and meals. 4 to 6 stops a day, time "HH:MM".`);
     rules.push(`- closed: weekday numbers when that place is closed (0=Sun … 6=Sat), [] if open daily or unsure.`);
     shape.push(`"food_per_person_day":0,"activities_per_person":0,"days":[{"title":"short","stops":[{"time":"HH:MM","name":"","note":"short","kind":"visit","closed":[]}]}]`);
+  }
+  if (fx?.codes.length) {
+    rules.push(`- fx: today's approximate value of 1 ${fx.codes.join(", 1 ")} in ${fx.into}.`);
+    shape.push(`"fx":{${fx.codes.map((c) => `"${c}":0`).join(",")}}`);
   }
   shape.push(`"tips":["${needs.itinerary ? "5 short practical tips: visa, money, transport, etiquette, packing" : `3 to 5 short practical tips about ${parts} only (e.g. visa, baggage, airport, check-in), no sightseeing`}"]`);
   const only = full ? "" : `\nThe traveller asked ONLY for ${parts}. Do not add anything else: no sightseeing, no day plan, no other sections.`;

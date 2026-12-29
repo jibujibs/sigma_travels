@@ -17,6 +17,8 @@ const CONNECTIONS: Record<FlightQuery["stops"], number> = { any: 2, nonstop: 0, 
 const TOKEN_PREFIX = "duffel:";
 
 export const duffelConfigured = () => Boolean(process.env.DUFFEL_ACCESS_TOKEN?.trim());
+/** Live flights, hotels and cars in the AI Trip Planner: needs the token AND DUFFEL_PLANNER=on (each plan makes Duffel searches). */
+export const duffelPlannerOn = () => duffelConfigured() && (process.env.DUFFEL_PLANNER ?? "").trim().toLowerCase() === "on";
 
 interface Place { iata_code?: string; name?: string; city_name?: string }
 interface Segment {
@@ -31,7 +33,7 @@ interface Slice { duration?: string | null; segments?: Segment[] }
 interface Offer { id: string; total_amount?: string; total_currency?: string; owner?: { name?: string; logo_symbol_url?: string | null }; slices?: Slice[] }
 interface OfferRequest { id: string; offers?: Offer[] }
 
-async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+export async function duffelCall<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const token = process.env.DUFFEL_ACCESS_TOKEN?.trim();
   if (!token) throw new HttpError(503, "Duffel isn't set up: add DUFFEL_ACCESS_TOKEN in Vercel → Settings → Environment Variables (and .env.local).");
   let res: Response;
@@ -55,7 +57,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
     console.error(`[duffel] ${method} ${path.split("?")[0]}: ${res.status} ${msg}`);
     if (res.status === 401 || res.status === 403) throw new HttpError(502, "Duffel rejected the token. Check DUFFEL_ACCESS_TOKEN.");
     if (res.status === 429) throw new HttpError(429, "Too many Duffel searches just now. Wait a minute and try again.");
-    throw new HttpError(502, `Flight search failed: ${msg.slice(0, 160)}`);
+    throw new HttpError(502, `Duffel search failed: ${msg.slice(0, 160)}`);
   }
   return data.data as T;
 }
@@ -118,7 +120,7 @@ const cheapestFirst = (a: Offer, b: Offer) => (amount(a) ?? Infinity) - (amount(
 async function offerRequest(q: FlightQuery, from: string): Promise<OfferRequest> {
   const slices = [{ origin: from, destination: q.to, departure_date: q.depart }];
   if (q.return) slices.push({ origin: q.to, destination: from, departure_date: q.return });
-  return call<OfferRequest>("POST", "/air/offer_requests?return_offers=true&supplier_timeout=25000", {
+  return duffelCall<OfferRequest>("POST", "/air/offer_requests?return_offers=true&supplier_timeout=25000", {
     data: { slices, passengers: passengers(q), cabin_class: CABIN[q.cabin], max_connections: CONNECTIONS[q.stops] },
   });
 }
@@ -165,7 +167,7 @@ export async function duffelReturns(token: string): Promise<FlightOption[]> {
   const m = /^duffel:(orq_[A-Za-z0-9]+):(.+)$/.exec(token);
   if (!m) throw new HttpError(400, "This flight can't load its return flights. Search again.");
   const [, requestId, outKey] = m;
-  const offers = await call<Offer[]>("GET", `/air/offers?offer_request_id=${encodeURIComponent(requestId)}&limit=200&sort=total_amount`);
+  const offers = await duffelCall<Offer[]>("GET", `/air/offers?offer_request_id=${encodeURIComponent(requestId)}&limit=200&sort=total_amount`);
   const seen = new Map<string, FlightOption>();
   for (const o of [...(offers ?? [])].sort(cheapestFirst)) {
     if (sliceKey(o.slices?.[0]) !== outKey) continue;
