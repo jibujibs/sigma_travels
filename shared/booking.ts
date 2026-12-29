@@ -127,7 +127,8 @@ export interface PnrResponse {
   source: "sabre" | "sample";
   payment: PaymentLink | null; // latest payment link for this PNR, if any
   stripeReady: boolean;        // a Stripe test/live key is set on the server
-  sabreMode: "live" | "sample"; // sample = Sabre calls are simulated (no credentials yet)
+  sabreMode: "live" | "sample"; // where bookings come from: live = Sabre, sample = the demo PNRs (no credentials yet)
+  sabreWrite: "live" | "demo";  // payment remark and tickets: demo = simulated (not connected to Sabre yet)
 }
 
 /** What the public customer page gets: no agent-only details. */

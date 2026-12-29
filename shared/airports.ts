@@ -60,3 +60,10 @@ export function airportFor(city: string): string {
   const code = /^[a-z]{3}$/.test(c) && !COMMON_WORDS.has(c) ? AIRPORTS.find((a) => a.endsWith(`(${c.toUpperCase()})`)) : undefined;
   return code ? code.slice(-4, -1) : "";
 }
+
+/** The city for an airport code in the list ("DXB" → "Dubai"); the code itself when it isn't in the list. */
+export function cityOfAirport(code: string): string {
+  const c = code.trim().toUpperCase();
+  const hit = /^[A-Z]{3}$/.test(c) ? AIRPORTS.find((a) => a.endsWith(`(${c})`)) : undefined;
+  return hit ? hit.slice(0, hit.lastIndexOf(" (")) : c;
+}

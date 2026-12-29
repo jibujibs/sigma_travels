@@ -48,8 +48,10 @@ export function PnrDesk({ agentName }: Props) {
   const step = !data ? 0 : ticketed ? 5 : paid ? 4 : activeLink?.emailedAt ? 3 : activeLink ? 2 : 1;
 
   /** Problems customers reported from the payment page. */
+  // Live Sabre: real PNRs only, so the sample PNR buttons are hidden.
+  const [live, setLive] = useState(false);
   async function loadIssues() {
-    try { setIssues((await api.pnr.issues()).issues); } catch { /* keep the last list */ }
+    try { const r = await api.pnr.issues(); setIssues(r.issues); if (r.sabreMode) setLive(r.sabreMode === "live"); } catch { /* keep the last list */ }
   }
   useEffect(() => {
     void loadIssues();
@@ -90,6 +92,7 @@ export function PnrDesk({ agentName }: Props) {
     // Six letters/digits may be a PNR or a name ("SANJAY"): try the PNR first, then search names.
     if (isPnr(code) && (await open(code))) return;
     if (isPnr(code) && /\d/.test(code) && !/^\d+$/.test(code)) return; // a PNR that wasn't found: keep its message
+    if (isPnr(code) && live) return; // Sabre: only PNRs can be searched, so keep Sabre's message
     setLoading(true);
     setError(undefined);
     try {
@@ -188,9 +191,10 @@ export function PnrDesk({ agentName }: Props) {
             <button className="btn solid big" type="submit" disabled={loading}>{loading ? "Searching…" : "Search"}</button>
           </div>
           {error && <p className="err-text" id="pnr-err" role="alert">{error}</p>}
+          {live ? <p className="hint" id="pnr-hint">Connected to Sabre: type the PNR of a booking made in Sabre.</p> : (
           <p className="hint" id="pnr-hint">Sample PNRs for the demo:{" "}
             {SAMPLES.map((s) => <button key={s} type="button" className="chip mono" onClick={() => search(s)}>{s}</button>)}
-          </p>
+          </p>)}
         </form>
 
         {hits && hits.length !== 1 && (
@@ -289,7 +293,7 @@ export function PnrDesk({ agentName }: Props) {
                 <p className="hint">This PNR already has a form of payment. No payment link is needed; it can go straight to ticketing.</p>
               </section>
             ) : payment?.status === "paid" ? (
-              <PaidCard payment={payment} demo={data.sabreMode !== "live"} busy={sabreBusy} error={sabreError} onAction={sabreAction} />
+              <PaidCard payment={payment} demo={data.sabreWrite !== "live"} busy={sabreBusy} error={sabreError} onAction={sabreAction} />
             ) : pausedLink ? (
               <IssueCard payment={pausedLink} onNew={() => setDismissed(pausedLink.url)} />
             ) : activeLink ? (
@@ -494,7 +498,7 @@ function PaidCard({ payment, demo, busy, error, onAction }: {
       </div>
 
       {error && <p className="err-text" role="alert">{error}</p>}
-      {demo && <p className="hint small">Demo mode: no real Sabre call is made until the agency's Sabre credentials are set up.</p>}
+      {demo && <p className="hint small">Demo mode: the payment remark and tickets aren't sent to Sabre yet (that step isn't connected).</p>}
     </section>
   );
 }

@@ -66,7 +66,7 @@ export const api = {
     /** Bookings by passenger name or phone number. */
     search: (text: string) => request<{ hits: PnrHit[] }>("GET", `/api/pnr?${q({ q: text })}`),
     /** Links customers paused with "Something is wrong". ready = false until the BR5 SQL has been run. */
-    issues: () => request<{ issues: OpenIssue[]; ready: boolean }>("GET", "/api/pnr?issues=1"),
+    issues: () => request<{ issues: OpenIssue[]; ready: boolean; sabreMode?: "live" | "sample" }>("GET", "/api/pnr?issues=1"),
     /** The customer email as it will go, before Send email. */
     emailPreview: (pnr: string) => request<{ preview: LinkEmailPreview; canEmail: boolean }>("GET", `/api/paylink?${q({ pnr })}`),
     sendEmail: (pnr: string) => post<{ payment: PaymentLink }>("/api/paylink", { action: "send", pnr }),

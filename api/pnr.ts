@@ -2,7 +2,7 @@ import { z } from "zod";
 import { requireUser } from "../server/auth.js";
 import { handle, HttpError, json, parseBody } from "../server/http.js";
 import { issueOf, originOf, toPaymentLink } from "../server/payments.js";
-import { getBooking, sabreMode, searchBookings } from "../server/sabre.js";
+import { getBooking, sabreMode, sabreWriteMode, searchBookings } from "../server/sabre.js";
 import { syncPaymentToSabre, ticketBooking } from "../server/sabre-sync.js";
 import { stripeReady } from "../server/stripe.js";
 import { latestPaymentLink, pausedPaymentLinks } from "../server/supabase.js";
@@ -21,12 +21,12 @@ export const GET = handle(async (request) => {
   if (params.get("issues") === "1") {
     let rows: Awaited<ReturnType<typeof pausedPaymentLinks>> = [];
     try { rows = await pausedPaymentLinks(); }
-    catch { return json({ issues: [], ready: false }); } // supabase/payment_links_br5.sql not run yet
+    catch { return json({ issues: [], ready: false, sabreMode: sabreMode() }); } // supabase/payment_links_br5.sql not run yet
     const issues: OpenIssue[] = rows.flatMap((r) => {
       const issue = issueOf(r);
       return issue ? [{ pnr: r.pnr, customerEmail: r.customer_email, amount: Number(r.amount), currency: r.currency, issue }] : [];
     });
-    return json({ issues, ready: true });
+    return json({ issues, ready: true, sabreMode: sabreMode() });
   }
 
   const q = params.get("q");
@@ -50,7 +50,7 @@ export const GET = handle(async (request) => {
   let row = await latestPaymentLink(pnr);
   // A paid booking whose payment isn't in Sabre yet (e.g. paid before this step existed): record it now.
   if (row && row.status === "paid" && !row.sabre_status) row = await syncPaymentToSabre(row);
-  const body: PnrResponse = { booking, source, payment: row ? toPaymentLink(row, originOf(request)) : null, stripeReady: stripeReady(), sabreMode: sabreMode() };
+  const body: PnrResponse = { booking, source, payment: row ? toPaymentLink(row, originOf(request)) : null, stripeReady: stripeReady(), sabreMode: sabreMode(), sabreWrite: sabreWriteMode() };
   return json(body);
 });
 

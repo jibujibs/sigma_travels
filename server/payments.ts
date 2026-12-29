@@ -1,5 +1,5 @@
 import { ISSUE_KINDS, type Booking, type IssueReport, type PaymentLink, type PayView } from "../shared/booking.js";
-import { sabreMode } from "./sabre.js";
+import { sabreWriteMode } from "./sabre.js";
 import type { PaymentLinkRow } from "./supabase.js";
 
 /**
@@ -34,7 +34,7 @@ export function toPaymentLink(row: PaymentLinkRow, origin: string): PaymentLink 
     sabre: row.sabre_status
       ? {
           status: row.sabre_status,
-          mode: sabreMode() === "live" ? "live" : "demo",
+          mode: sabreWriteMode(),
           remark: row.sabre_remark ?? undefined,
           recordedAt: row.sabre_recorded_at ?? undefined,
           error: row.sabre_error ?? undefined,
