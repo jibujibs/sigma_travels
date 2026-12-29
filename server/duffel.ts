@@ -55,7 +55,9 @@ export async function duffelCall<T>(method: "GET" | "POST", path: string, body?:
   if (!res.ok) {
     const msg = data.errors?.[0]?.message ?? data.errors?.[0]?.title ?? `HTTP ${res.status}`;
     console.error(`[duffel] ${method} ${path.split("?")[0]}: ${res.status} ${msg}`);
-    if (res.status === 401 || res.status === 403) throw new HttpError(502, "Duffel rejected the token. Check DUFFEL_ACCESS_TOKEN.");
+    if (res.status === 401) throw new HttpError(502, "Duffel rejected the token. Check DUFFEL_ACCESS_TOKEN.");
+    // 403: the token works, but this Duffel product (e.g. Stays or Cars) isn't enabled on the account.
+    if (res.status === 403) throw new HttpError(502, `Duffel refused ${path.split("?")[0]} (403): this product isn't enabled on the Duffel account yet. Ask Duffel support to turn it on.`);
     if (res.status === 429) throw new HttpError(429, "Too many Duffel searches just now. Wait a minute and try again.");
     throw new HttpError(502, `Duffel search failed: ${msg.slice(0, 160)}`);
   }
