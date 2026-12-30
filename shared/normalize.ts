@@ -142,6 +142,7 @@ export function normalizePlan(raw: unknown, days: number, needsIn?: Needs, curre
     return {
       name: str(c.name, "Car"), company: str(c.company), seats: Math.round(num(c.seats, 4)),
       daily_inr: amount(c, "daily"), mode: str(c.mode, "Self-drive"), includes: str(c.includes), ...live(c),
+      ...(trustLive && c.test === true ? { test: true as const } : {}),
     };
   });
   const planDays: PlanDay[] = arr(p.days).slice(0, days).map((x) => {

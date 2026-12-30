@@ -19,7 +19,7 @@ export const LIVE_LIMIT = 10; // the planner shows the 3 cheapest, "Show more" s
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (ymd: string, n: number) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
-const cap = (s: string) => s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const cap = (s: string) => (/^suv$/i.test(s) ? "SUV" : s.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
 
 /** The traveller's home airport code from the From box: "Kochi (COK)" → "COK"; "" when not given as a code. */
 export function homeAirport(origin: string): string {
@@ -132,6 +132,14 @@ async function stays(at: Point, checkIn: string, checkOut: string, rooms: number
 
 /* ---------- cars ---------- */
 
+/**
+ * Duffel's test location for cars (from Duffel's own examples: "Duffel Test Drive", Henderson Island).
+ * Demo only: with DUFFEL_DEMO_CARS=on (Preview), when test mode finds no cars in the real city, the planner
+ * searches here instead and labels the cars "Duffel test data". Never turn this on with a live token.
+ */
+const TEST_CARS_AT: Point = { latitude: -24.38, longitude: -128.32 };
+export const demoCarsOn = () => /^on$/i.test(process.env.DUFFEL_DEMO_CARS?.trim() ?? "");
+
 interface CarRate {
   total_amount?: string; total_currency?: string; payment_type?: string;
   mileage?: { type?: string };
@@ -195,7 +203,14 @@ export async function liveParts(b: TripBrief, dest: { city: string; airport: str
     needs.flights && home && to ? soft("return flights", oneWay(to, home, end, b.pax)) : undefined,
     needs.hotel ? where.then((w) => (w?.city ? soft("hotels", stays(w.city, start, addDays(start, nights), rooms, b.pax, nights)) : undefined)) : undefined,
     // Pick-up on day 1 and drop-off on the last day at 10:00: days - 1 rental days (at least 1).
-    needs.car ? where.then((w) => (w?.airport ? soft("cars", cars(w.airport, start, addDays(start, nights), nights, home)) : undefined)) : undefined,
+    needs.car ? where.then(async (w) => {
+      if (!w?.airport) return undefined;
+      const found = await soft("cars", cars(w.airport, start, addDays(start, nights), nights, home));
+      if (found?.list.length || !demoCarsOn()) return found;
+      // Demo: test mode has no cars in this city, so show Duffel's test cars, clearly labelled.
+      const test = await soft("cars at Duffel's test location (demo)", cars(TEST_CARS_AT, start, addDays(start, nights), nights, home));
+      return test?.list.length ? { ...test, list: test.list.map((c) => ({ ...c, test: true })) } : found;
+    }) : undefined,
   ]);
   return { outbound, back, hotels, cars: carList };
 }
@@ -223,5 +238,6 @@ export function applyLive(plan: TripPlan, live: LiveParts, fx: Record<string, nu
     ...(out && back ? { flights: { outbound: out, return: back } } : {}),
     ...(hotels ? { hotels } : {}),
     ...(carList ? { cars: carList } : {}),
+    ...(carList?.some((c) => c.test) ? { car_note: `Demo: these are Duffel test cars from Duffel's test location, not real ${plan.destination.city} prices. Real cars appear with the live Duffel key. ${plan.car_note}`.trim() } : {}),
   };
 }

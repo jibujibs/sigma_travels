@@ -202,6 +202,8 @@ h2{font-family:var(--display);font-size:24px;margin:0;letter-spacing:-.01em;text
 .line .why{grid-column:1/-1;font-size:13px;color:var(--muted)}
 .line .price-src{margin-left:8px;font-size:10px;padding:2px 6px;vertical-align:1px}
 .price-src.live{background:var(--ok-soft);color:var(--ok)}
+.price-src.test{background:#e4ebfb;color:#2a4fa8}
+:root[data-theme="dark"] .price-src.test{background:#1b2742;color:#9db8f2}
 .sec-head h2 .price-src{margin-left:10px;font-family:var(--body);font-size:10px;padding:3px 7px;vertical-align:5px}
 .btn.show-more{margin-top:10px}
 .grand{display:flex;justify-content:space-between;align-items:baseline;gap:8px}

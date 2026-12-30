@@ -74,6 +74,8 @@ export interface Car {
   includes: string;
   /** A live price from Duffel Cars; missing = Gemini's estimate. */
   live?: boolean;
+  /** Duffel test data from Duffel's test location (demo only, DUFFEL_DEMO_CARS): not a real price for this city. */
+  test?: boolean;
 }
 
 export type StopKind = "visit" | "hotel" | "car" | "flight";
