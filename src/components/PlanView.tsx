@@ -214,7 +214,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
           </section>}
 
           {n.car && <section aria-labelledby="h-car">
-            <div className="sec-head"><h2 id="h-car">Rental car {srcTag(listSrc(plan.cars))}</h2><p>{state.carOn && picks(state).car?.live ? `Priced for ${carDays(state)} rental day${carDays(state) > 1 ? "s" : ""}: pick-up on day 1, drop-off on the last day. ` : plan.car_days ? (n.itinerary ? `Needed on ${plan.car_days} of ${len} days. ` : `Priced for ${plan.car_days} day${plan.car_days > 1 ? "s" : ""}. `) : state.carOn ? `Not suggested for this trip; priced for all ${carDays(state)} days as you chose Include. ` : "Not needed on this trip. "}{plan.car_note}</p></div>
+            <div className="sec-head"><h2 id="h-car">Rental car {srcTag(listSrc(plan.cars))}</h2><p>{state.carOn && picks(state).car?.live ? `Priced for ${carDays(state)} rental day${carDays(state) > 1 ? "s" : ""}: pick-up on day 1, drop-off on the last day. ` : plan.car_days ? (n.itinerary ? `Needed on ${plan.car_days} of ${len} days. ` : `Priced for ${plan.car_days} day${plan.car_days > 1 ? "s" : ""}. `) : state.carOn ? `Not suggested for this trip; priced for all ${carDays(state)} days as you asked for a car (choose Skip it below to leave it out). ` : "Not needed on this trip. "}{plan.car_note}</p></div>
             {(() => { const v = visible("car", plan.cars, sel.car); return <>
             <div className="opts" style={{ opacity: state.carOn ? 1 : 0.45 }}>{v.idx.map((i) => plan.cars[i]).map((c, k) => { const i = v.idx[k]; return (
               <button key={i} className="opt" aria-pressed={sel.car === i} onClick={() => pick("car", i)}>

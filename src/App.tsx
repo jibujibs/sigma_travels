@@ -227,7 +227,7 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
     const label = isFullTrip(needs) ? `Planning ${place.city}: flights, hotel, car and ${b.days} days` : `Finding ${needsText(needs)} for ${place.city}`;
     const r = await run(label, (s) => api.plan(b, place, s));
     if (!r) return;
-    setPlanState({ brief: { ...b }, plan: r.plan, sel: { out: 0, ret: bestReturn(r.plan), hotel: 0, car: 0 }, carOn: r.plan.car_days > 0, food: "mid" });
+    setPlanState({ brief: { ...b }, plan: r.plan, sel: { out: 0, ret: bestReturn(r.plan), hotel: 0, car: 0 }, carOn: needs.car && r.plan.cars.length > 0, food: "mid" });
     setModel(r.model);
     toast(`${place.city} ${isFullTrip(needs) ? "plan" : needsText(needs)} ready`);
     setTimeout(() => document.getElementById("plan")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
