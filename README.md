@@ -119,7 +119,7 @@ alter table public.payment_links
   add column if not exists ticketed_at timestamptz;
 ```
 
-**Contact footer:** every page ends with the Sigma Travel & Tours contact details from sigmatravelplan.com (`src/components/ContactFooter.tsx`).
+**Contact footer:** every page ends with the Sigma Tours & Travels contact details from sigmatravelplan.com (`src/components/ContactFooter.tsx`).
 
 **Sabre:** until Sabre API access is set up, the desk uses sample PNRs (`server/sabre-mock.ts`): `SGM7QX` (Kochi–Dubai, 2 adults), `TRV4LM` (Trivandrum–Singapore, family), `SFO2NY` (USD) and `PAID01` (already paid). With `SABRE_MODE=live` and the Sabre REST credentials (`SABRE_USER`, `SABRE_PCC`, `SABRE_PASSWORD`, optional `SABRE_ENV`, `SABRE_DOMAIN`), a PNR is imported from Sabre's Booking Management API, Get Booking (`server/sabreLive.ts`). Search by name or phone isn't connected to Sabre yet, and the payment remark and ticket issue stay in demo mode. Setup steps: [`docs/SABRE_SETUP.md`](docs/SABRE_SETUP.md).
 
