@@ -97,6 +97,7 @@ function flights(v: unknown, trustLive: boolean): Flight[] {
       stops: str(f.stops, "Nonstop"),
       fare_inr: amount(f, "fare"),
       ...(trustLive && f.live === true ? { live: true } : {}),
+      ...(trustLive && f.test === true ? { test: true as const } : {}),
     };
   });
 }
@@ -135,7 +136,7 @@ export function normalizePlan(raw: unknown, days: number, needsIn?: Needs, curre
   const live = (x: Record<string, unknown>) => (trustLive && x.live === true ? { live: true as const } : {});
   const hotels: Hotel[] = arr(p.hotels).slice(0, 10).map((x) => {
     const h = obj(x);
-    return { name: str(h.name, "Hotel"), area: str(h.area), tier: str(h.tier), rate_inr: amount(h, "rate"), why: str(h.why), ...live(h) };
+    return { name: str(h.name, "Hotel"), area: str(h.area), tier: str(h.tier), rate_inr: amount(h, "rate"), why: str(h.why), ...live(h), ...(trustLive && h.test === true ? { test: true as const } : {}) };
   });
   const cars: Car[] = arr(p.cars).slice(0, 10).map((x) => {
     const c = obj(x);

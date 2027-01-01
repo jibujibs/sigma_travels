@@ -53,6 +53,8 @@ export interface Flight {
   fare_inr: number; // per person, one way
   /** A live price from Duffel; missing = Gemini's estimate. */
   live?: boolean;
+  /** Duffel test data (a duffel_test_ token): not a real price. */
+  test?: boolean;
 }
 
 export interface Hotel {
@@ -63,6 +65,8 @@ export interface Hotel {
   why: string;
   /** A live price from Duffel Stays (taxes included); missing = Gemini's estimate. */
   live?: boolean;
+  /** Duffel test data (a duffel_test_ token): not a real price. */
+  test?: boolean;
 }
 
 export interface Car {
