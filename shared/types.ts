@@ -51,14 +51,18 @@ export interface Flight {
   duration: string;
   stops: string;
   fare_inr: number; // per person, one way
+  /** A live price from Duffel; missing = Gemini's estimate. */
+  live?: boolean;
 }
 
 export interface Hotel {
   name: string;
   area: string;
   tier: string;
-  rate_inr: number; // per room per night, before tax
+  rate_inr: number; // per room per night: before tax for Gemini's estimate, taxes included for a live (Duffel) price
   why: string;
+  /** A live price from Duffel Stays (taxes included); missing = Gemini's estimate. */
+  live?: boolean;
 }
 
 export interface Car {
@@ -68,6 +72,10 @@ export interface Car {
   daily_inr: number;
   mode: string; // Self-drive | With driver
   includes: string;
+  /** A live price from Duffel Cars; missing = Gemini's estimate. */
+  live?: boolean;
+  /** Duffel test data from Duffel's test location (demo only, DUFFEL_DEMO_CARS): not a real price for this city. */
+  test?: boolean;
 }
 
 export type StopKind = "visit" | "hotel" | "car" | "flight";
@@ -110,6 +118,8 @@ export interface Intent {
   /** A budget per person typed in the request ("under $1000"); null when none. */
   budget?: { amount: number; currency: string } | null;
   needs: Needs | null; // null when the text doesn't ask for anything specific
+  /** place = a place was found; idea = a kind of trip, no place; unknown = not a place the AI could identify ("xyz"). */
+  kind?: "place" | "idea" | "unknown";
 }
 export interface IntentResponse extends Intent {
   model: string;

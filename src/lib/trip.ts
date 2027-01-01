@@ -9,7 +9,8 @@ export interface PlanState { brief: TripBrief; plan: TripPlan; sel: Selection; c
 export const FOOD_LABEL: Record<FoodStyle, string> = { street: "Street & local", mid: "Mixed", fine: "Fine dining" };
 const FOOD_X: Record<FoodStyle, number> = { street: 0.6, mid: 1, fine: 2.2 };
 
-export interface BuiltStop extends Stop { isClosed: boolean }
+/** src: the stop's place in the plan day, for Gemini's own stops (flights added from the chosen fares have none). */
+export interface BuiltStop extends Stop { isClosed: boolean; src?: number }
 export interface BuiltDay { title: string; date: Date; stops: BuiltStop[]; warn: number }
 
 /** What this plan contains (old saved trips have everything). */
@@ -43,6 +44,18 @@ export function bestReturn(plan: TripPlan): number {
   return opts.sort((a, b) => b.t - a.t)[0]?.i ?? 0;
 }
 
+/** The plan without one of a day's stops (the traveller doesn't want to go there). */
+export function removeStop(s: PlanState, day: number, src: number): PlanState {
+  const days = s.plan.days.map((d, i) => (i === day ? { ...d, stops: d.stops.filter((_, k) => k !== src) } : d));
+  return { ...s, plan: { ...s.plan, days } };
+}
+
+/** Puts a removed stop back where it was (Undo). */
+export function restoreStop(s: PlanState, day: number, src: number, stop: Stop): PlanState {
+  const days = s.plan.days.map((d, i) => (i === day ? { ...d, stops: [...d.stops.slice(0, src), stop, ...d.stops.slice(src)] } : d));
+  return { ...s, plan: { ...s.plan, days } };
+}
+
 export function picks(s: PlanState) {
   const p = s.plan;
   return {
@@ -66,7 +79,8 @@ export function buildDays(s: PlanState): BuiltDay[] {
   const dest = plan.destination.airport, home = homeCode(plan, brief.origin);
 
   return plan.days.map((d, i) => {
-    const stops: Stop[] = d.stops
+    const stops: (Stop & { src?: number })[] = d.stops
+      .map((x, src) => ({ ...x, src }))
       .filter((x) => useCar || x.kind !== "car")
       .map((x) => ({ ...x, kind: x.kind || "visit", name: sub(x.name), note: sub(x.note || "") }));
     if (i === 0 && out) stops.unshift({ time: out.depart, kind: "flight", name: `${out.airline} · ${out.route || home + " → " + dest}`, note: flightNote(out), closed: [] });
@@ -82,7 +96,28 @@ export function buildDays(s: PlanState): BuiltDay[] {
   });
 }
 
-export interface QuoteLine { label: string; value: number; why: string }
+export type PriceSource = "live" | "test" | "ai";
+export const SOURCE_LABEL: Record<PriceSource, string> = { live: "Live price", test: "Duffel test data", ai: "Gemini estimate" };
+export const sourceOf = (...items: ({ live?: boolean; test?: boolean } | undefined)[]): PriceSource =>
+  items.length && items.some((x) => x?.test) ? "test" : items.length && items.every((x) => x?.live) ? "live" : "ai";
+const src = sourceOf;
+
+/**
+ * Days the rental car is priced for. A Duffel car's daily price is its total over the rental (pick-up on day 1,
+ * drop-off on the last day: days - 1), so it is priced for exactly that. Gemini's car: its car_days, or the whole
+ * trip when Gemini said 0 but the traveller chose Include.
+ */
+export function carDays(s: PlanState): number {
+  const len = tripLength(s);
+  if (picks(s).car?.live) return Math.max(1, len - 1);
+  return s.plan.car_days > 0 ? s.plan.car_days : len;
+}
+
+export interface QuoteLine {
+  label: string; value: number; why: string;
+  /** Where the price comes from: "live" = Duffel ("Live price"), "ai" = Gemini's estimate ("Gemini estimate"). */
+  src?: PriceSource;
+}
 export function price(s: PlanState) {
   const { plan, brief } = s;
   const m = (n: number) => money(n, planCur(plan));
@@ -90,14 +125,16 @@ export function price(s: PlanState) {
   const n = planNeeds(s), len = tripLength(s);
   const pax = brief.pax, rooms = Math.ceil(pax / 2), nights = Math.max(1, len - 1);
   const lines: QuoteLine[] = [];
-  if (n.flights && out && ret) lines.push({ label: "Flights", value: (out.fare_inr + ret.fare_inr) * pax, why: `${m(out.fare_inr)} + ${m(ret.fare_inr)} × ${pax} adult${pax > 1 ? "s" : ""}` });
-  const tax = plan.hotel_tax_pct / 100;
-  if (n.hotel && hotel) lines.push({ label: "Hotel", value: hotel.rate_inr * rooms * nights * (1 + tax), why: `${m(hotel.rate_inr)} × ${rooms} room${rooms > 1 ? "s" : ""} × ${nights} night${nights > 1 ? "s" : ""}${tax ? ` + ${plan.hotel_tax_pct}% tax` : ""}` });
-  if (n.car && s.carOn && car && plan.car_days > 0) lines.push({ label: "Rental car", value: car.daily_inr * plan.car_days, why: `${m(car.daily_inr)} × ${plan.car_days} day${plan.car_days > 1 ? "s" : ""} · ${car.mode}` });
+  if (n.flights && out && ret) lines.push({ label: "Flights", value: (out.fare_inr + ret.fare_inr) * pax, why: `${m(out.fare_inr)} + ${m(ret.fare_inr)} × ${pax} adult${pax > 1 ? "s" : ""}`, src: src(out, ret) });
+  // A live (Duffel) hotel price already includes taxes; Gemini's estimate is before tax.
+  const tax = hotel?.live ? 0 : plan.hotel_tax_pct / 100;
+  if (n.hotel && hotel) lines.push({ label: "Hotel", value: hotel.rate_inr * rooms * nights * (1 + tax), why: `${m(hotel.rate_inr)} × ${rooms} room${rooms > 1 ? "s" : ""} × ${nights} night${nights > 1 ? "s" : ""}${hotel.live ? " · taxes included" : tax ? ` + ${plan.hotel_tax_pct}% tax` : ""}`, src: src(hotel) });
+  const cd = carDays(s);
+  if (n.car && s.carOn && car) lines.push({ label: "Rental car", value: car.daily_inr * cd, why: `${m(car.daily_inr)} × ${cd} day${cd > 1 ? "s" : ""} · ${car.mode}`, src: src(car) });
   if (n.itinerary) {
     const food = plan.food_per_person_day_inr * FOOD_X[s.food];
-    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day` });
-    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person` });
+    lines.push({ label: "Food", value: food * len * pax, why: `${m(food)} per person per day`, src: "ai" });
+    if (plan.activities_per_person_inr) lines.push({ label: "Sights and activities", value: plan.activities_per_person_inr * pax, why: `${m(plan.activities_per_person_inr)} per person`, src: "ai" });
   }
   const total = lines.reduce((a, l) => a + l.value, 0);
   return { lines, total, perPerson: total / pax, rooms, nights, car, carTooSmall: n.car && s.carOn && !!car && pax > car.seats };

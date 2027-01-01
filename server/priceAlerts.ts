@@ -40,7 +40,7 @@ export async function cheapestNow(a: AlertRow): Promise<number | null> {
   };
   const dest = { city: a.destination_city, country: a.destination_country, airport: a.destination_code };
   const { data } = await generateJson(planPrompt(brief, dest, FLIGHTS_ONLY), { maxOutputTokens: 8192, temperature: 0.6, label: "price-alert" });
-  return cheapestPerPerson(normalizePlan(data, a.days, FLIGHTS_ONLY, a.currency));
+  return cheapestPerPerson(normalizePlan(data, a.days, FLIGHTS_ONLY, a.currency, false));
 }
 
 /**

@@ -185,6 +185,10 @@ h2{font-family:var(--display);font-size:24px;margin:0;letter-spacing:-.01em;text
 .stop .nm{font-weight:600;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .stop .nt{color:var(--muted);font-size:15px}
 .stop.closed .nm .label{text-decoration:line-through;text-decoration-color:var(--sand)}
+.stop .rm{margin-left:auto;border:1px solid var(--line);background:none;border-radius:999px;padding:2px 10px;font:inherit;font-size:12px;font-weight:500;color:var(--muted);cursor:pointer}
+.stop .rm:hover,.stop .rm:focus-visible{border-color:var(--teal);color:var(--teal)}
+.day .removed{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.day .removed .link{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--teal);text-decoration:underline;cursor:pointer}
 .kind{font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:1px 6px;border-radius:5px;border:1px solid currentColor}
 .k-flight .kind{color:var(--gold)} .k-hotel .kind{color:var(--teal)} .k-car .kind{color:var(--muted)}
 .tips{margin:0;padding-left:20px;display:grid;gap:6px}
@@ -196,6 +200,12 @@ h2{font-family:var(--display);font-size:24px;margin:0;letter-spacing:-.01em;text
 .line dt{font-weight:500}
 .line dd{margin:0;font-family:var(--mono);font-weight:700;text-align:right}
 .line .why{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.line .price-src{margin-left:8px;font-size:10px;padding:2px 6px;vertical-align:1px}
+.price-src.live{background:var(--ok-soft);color:var(--ok)}
+.price-src.test{background:#e4ebfb;color:#2a4fa8}
+:root[data-theme="dark"] .price-src.test{background:#1b2742;color:#9db8f2}
+.sec-head h2 .price-src{margin-left:10px;font-family:var(--body);font-size:10px;padding:3px 7px;vertical-align:5px}
+.btn.show-more{margin-top:10px}
 .grand{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .grand .v{font-family:var(--display);font-weight:800;font-size:30px}
 .fine{font-size:12.5px;color:var(--muted);margin:0}
@@ -391,6 +401,47 @@ dl.fare .total dt{color:var(--ink)}
 .card-form .lbl{margin:0}
 .card-form .field input{min-width:0;width:100%;font-size:16px}
 .card-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* BR5: pay page checks, rules, "Something is wrong" */
+.pay-by{margin:-6px 0 0}
+.checks{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0;display:grid;gap:9px;background:var(--bg)}
+.checks legend{font-weight:700;padding:0 6px;font-size:15px}
+.checks .hint{margin:2px 0 0}
+.rules{margin:0;font-size:15px;line-height:1.5}
+dl.fare.contact dd{overflow-wrap:anywhere}
+.pay-card a[href^="tel:"]{color:var(--teal);font-weight:600;text-decoration:none}
+.wrong-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border-top:1px dashed var(--line);padding-top:14px;font-size:14.5px;color:var(--muted)}
+.report-form{display:grid;gap:12px;border-top:1px dashed var(--line);padding-top:14px}
+.report-form h2{margin:0}
+.report-form .kinds{display:flex;flex-wrap:wrap;gap:8px}
+.chip.pick[aria-checked="true"]{background:var(--teal-soft);color:var(--ink);border-color:var(--teal)}
+.chip.pick[aria-checked="true"]::before{content:"✓ ";color:var(--teal);font-weight:700}
+.report-form textarea{width:100%;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.45;resize:vertical}
+.report-form .hint{margin:0}
+.report-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.issue-box{border:1px solid var(--line);border-left:4px solid var(--sand);border-radius:12px;padding:10px 14px;background:var(--sand-soft);display:grid;gap:4px}
+.issue-box p{margin:0;overflow-wrap:anywhere} .issue-box .lbl{color:var(--sand);font-weight:700}
+/* BR5: agent desk search results, reported problems, email preview */
+.pnr-row input.find{font-size:20px;letter-spacing:.02em;text-transform:none}
+.hits,.issues{display:grid;gap:8px;max-width:760px}
+.hits .lbl,.issues .lbl{margin:0;display:flex;align-items:center;gap:8px}
+.issues{border-top:1px dashed var(--line);padding-top:16px}
+.hit-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hit{width:100%;display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+.hit:hover{border-color:var(--teal)}
+.hit b.mono{grid-row:span 2;font-size:18px;letter-spacing:.08em;align-self:center}
+.hit span{min-width:0;overflow-wrap:anywhere}
+.issue-hit{border-left:4px solid var(--sand)}
+.issue-card{border-color:var(--sand)}
+.mail-dialog{border:0;border-radius:18px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--surface);color:var(--ink)}
+.mail-dialog::backdrop{background:rgba(43,26,20,.45)}
+.mail-wrap{display:grid;gap:12px;padding:18px}
+.mail-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mail-head h2{margin:0;font-size:20px}
+.mail-meta{margin:0;display:grid;gap:4px;font-size:14px}
+.mail-meta div{display:grid;grid-template-columns:72px 1fr;gap:8px}
+.mail-meta dt{color:var(--muted)} .mail-meta dd{margin:0;overflow-wrap:anywhere}
+.mail-frame{width:100%;height:min(560px,55dvh);border:1px solid var(--line);border-radius:12px;background:#f4ebe1}
+.mail-foot{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
 .desk,.desk-hero,.pnr-form,.desk-grid{min-width:0}
 .pnr-row input::placeholder{text-transform:none;letter-spacing:.02em;font-size:18px;color:var(--muted)}
 @media (max-width:640px){.pnr-row input{font-size:20px;letter-spacing:.12em}.desk-hero,.pnr-card,.side-card{padding:18px}}
@@ -422,19 +473,6 @@ dl.fare .total dt{color:var(--ink)}
 @media (max-width:640px){.tabs a{padding:8px 6px;font-size:13px;gap:5px}.tabs a.caps{font-size:12px;letter-spacing:.03em}}
 
 /* customer: manage my booking */
-.mb-form{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr) auto;gap:12px;align-items:end;max-width:760px}
-.mb-form .field{display:grid;gap:6px;min-width:0}
-.mb-form .field .lbl{margin:0}
-.mb-form input{height:50px;width:100%;min-width:0;background:var(--sunk);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px}
-.mb-form .mb-pnr{text-transform:uppercase;letter-spacing:.14em;font-size:18px}
-.mb-form .mb-pnr::placeholder{text-transform:none;letter-spacing:.02em;font-size:16px}
-.mb-full{grid-column:1/-1;margin:0}
-.mb-demo{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.mb-demo .chip{font-size:13px;padding:4px 10px}
-.mb-card{max-width:760px;scroll-margin-top:16px}
-.mb-status{display:grid;gap:10px;border-top:1px dashed var(--line);padding-top:14px}
-.mb-status .hint{margin:0}
-@media (max-width:640px){.mb-form{grid-template-columns:1fr}.mb-form .btn{width:100%}}
 
 /* contact footer */
 .contact-foot{margin-top:0;border-top:1px solid var(--line);padding-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;font-size:14px;color:var(--muted)}
@@ -455,12 +493,11 @@ dl.fare .total dt{color:var(--ink)}
 
 /* Sabre step on the paid card: payment remark + tickets */
 .sabre-step{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:12px}
-.sabre-step h3,.mb-tickets h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.sabre-step h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .sabre-step p{margin:0}
 .remark{background:var(--sunk);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
 table.tickets{font-size:13.5px}
 table.tickets td,table.tickets th{padding:6px}
-.mb-tickets{display:grid;gap:8px}
 
 /* voice message (Customer tab) and voice requests inbox (Agent tab) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -599,12 +636,9 @@ table.tickets td,table.tickets th{padding:6px}
 .ep-sent{color:var(--ok);margin:0}
 @media (max-width:640px){.ep-fields{grid-template-columns:1fr}}
 
-/* Customer tab: voice assistant (left) · find your booking + talk to Sunny (right) */
-.cust-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:"voice find" "voice talk";grid-template-rows:auto 1fr;gap:20px;align-items:start}
+/* Customer tab: voice assistant (left) · talk to Sunny (right) */
+.cust-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:"voice talk";gap:20px;align-items:start}
 .cust-grid .voice-card{grid-area:voice;padding:24px 26px;gap:18px}
-.cust-grid .mb-wrap{display:contents}
-.cust-grid .mb-hero{grid-area:find;padding:26px 28px}
-.cust-grid .mb-card{grid-column:1 / -1}
 .cust-grid .talk-card{grid-area:talk;padding:26px 28px;gap:8px}
 .voice-card h2{font-size:clamp(28px,3.4vw,40px);letter-spacing:-.02em}
 .vm-how{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -654,18 +688,12 @@ table.tickets td,table.tickets th{padding:6px}
 @media (max-width:640px){.vm-confirm{grid-template-columns:1fr 1fr}.vm-confirm dd{font-size:15px}}
 .vm-ask .field{display:grid;gap:6px}
 .vm-q{font-weight:600;font-size:16px;margin:0;color:var(--ink)}
-.cust-grid .mb-hero h1{font-size:clamp(26px,2.6vw,32px)}
-.cust-grid .mb-form{grid-template-columns:1fr;max-width:none;gap:14px}
-.cust-grid .mb-go{width:100%;justify-content:center}
-.cust-grid .mb-demo{display:grid;gap:8px;margin-top:4px}
-.cust-grid .mb-demo .lbl{margin:0}
-.cust-grid .mb-demo .chip{font-size:14px;padding:5px 12px}
 .talk-card h2{font-family:var(--display);font-size:22px;margin:0 0 4px}
 .talk-card p{margin:0;font-size:15px}
 .talk-card a{color:var(--teal);text-decoration:none}
 .talk-card a:hover{text-decoration:underline}
-@media (max-width:980px){.cust-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"voice" "find" "talk";grid-template-rows:none}}
-@media (max-width:640px){.cust-grid .voice-card,.cust-grid .mb-hero,.cust-grid .talk-card{padding:18px}.vm-how{grid-template-columns:1fr}.sample-grid{grid-auto-columns:86%}.voice-card .recorder{flex-direction:column;align-items:flex-start}.mic-round{width:76px;height:76px;font-size:32px}.vm-send .send-btn{width:100%}}
+@media (max-width:980px){.cust-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"voice" "talk";grid-template-rows:none}}
+@media (max-width:640px){.cust-grid .voice-card,.cust-grid .talk-card{padding:18px}.vm-how{grid-template-columns:1fr}.sample-grid{grid-auto-columns:86%}.voice-card .recorder{flex-direction:column;align-items:flex-start}.mic-round{width:76px;height:76px;font-size:32px}.vm-send .send-btn{width:100%}}
 
 /* Agent tab: Voice requests / Sabre payments sub-tabs, request list (left) + open request (right) */
 .agent-desk{display:grid;gap:16px;min-width:0}
@@ -773,6 +801,12 @@ table.tickets td,table.tickets th{padding:6px}
 .vf-track i{width:9px;height:9px;border-radius:50%;border:2px solid var(--muted);background:var(--surface)}
 .vf-route{overflow-wrap:anywhere}
 .vf-route .vf-air{font-weight:400;display:inline}
+/* A Top 3 pick on a return trip: outbound and return in one card */
+.vf-leg{display:grid;gap:2px;min-width:0}
+.vf-leg-lbl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.vf-row.paired,.vi-detail .vf-row.paired{grid-template-columns:44px minmax(0,1fr) auto}
+.vf-row.paired .vf-when{gap:12px !important}
+.vf-row.paired .vf-why{margin-top:2px}
 .vf-why{justify-self:start;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 10px;color:#05201c;background:var(--teal)}
 .vf-why.cheap{background:#5fcf86}
 .vf-why.value{background:#e3b34e;color:#241a00}

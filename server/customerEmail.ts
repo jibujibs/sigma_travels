@@ -39,7 +39,7 @@ export function customerPdfEmail(customerName: string, items: ShortlistItem[], n
   const q = items[0].query;
   const o0 = items[0].out;
   const from = o0.legs[0].from, to = o0.legs[o0.legs.length - 1].to;
-  // "Kochi" from our airport list; else the airport name Google gives.
+  // "Kochi" from our airport list; else the airport name the flight search gives.
   const city = (code: string, name: string) => AIRPORTS.find((a) => a.endsWith(`(${code})`))?.replace(/\s*\([A-Z]{3}\)$/, "") ?? (name || code);
   const cityFrom = city(from, o0.legs[0].fromName), cityTo = city(to, o0.legs[o0.legs.length - 1].toName);
   const when = q.return ? `${day(q.depart)} – ${day(q.return)}` : `${day(q.depart)}, one way`;
@@ -75,7 +75,7 @@ export function customerPdfEmail(customerName: string, items: ShortlistItem[], n
 </td></tr>
 <tr><td style="padding:4px 28px 8px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid ${C.line}">${rows}</table>
-  <div style="${font}font-size:12px;color:${C.muted};margin:8px 0 0">Prices are the total for all travellers, from Google Flights today, and can change until the tickets are booked.</div>
+  <div style="${font}font-size:12px;color:${C.muted};margin:8px 0 0">Prices are the total for all travellers, from today's online fares, and can change until the tickets are booked.</div>
 </td></tr>
 <tr><td style="padding:16px 28px 24px;${font}font-size:15px;line-height:1.55;color:${C.ink}">
   ${chooseUrl
@@ -94,7 +94,7 @@ export function customerPdfEmail(customerName: string, items: ShortlistItem[], n
     `Here ${items.length > 1 ? `are ${items.length} flight options` : "is a flight option"} for your trip from ${cityFrom} (${from}) to ${cityTo} (${to}), ${when}, for ${who}. The full details are in the attached PDF.`,
     note,
     items.map((it, i) => `Option ${i + 1}: ${legLine(it.out)}${it.back ? `\n   Return: ${legLine(it.back)}` : ""}\n   ${money(it.price, currencyOf(it))} total${chooseUrl ? `\n   Choose this option: ${chooseUrl}?o=${i + 1}` : ""}`).join("\n\n"),
-    "Prices are from Google Flights today and can change until the tickets are booked.",
+    "Prices are today's online fares and can change until the tickets are booked.",
     chooseUrl ? `To book, open the link under the option you like and enter each traveller's details as in their passport. Questions? Call ${SIGMA.phone}.` : `To book, reply to this email with the option you like, or call us on ${SIGMA.phone}.`,
     `Best regards,\nSunny\n${SIGMA.company}\n${SIGMA.address} · ${SIGMA.email} · ${SIGMA.web}`,
   ].filter(Boolean).join("\n\n");

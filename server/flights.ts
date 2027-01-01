@@ -1,16 +1,19 @@
-import type { FlightLeg, FlightOption, FlightQuery, FlightSearch } from "../shared/flights.js";
+import { bestReturn, carriersOf, topThree, type FlightLeg, type FlightOption, type FlightQuery, type FlightSearch, type TopPick } from "../shared/flights.js";
 import { HttpError } from "./http.js";
 import { countryOfAirport, currencyForAirport } from "../shared/currency.js";
+import { duffelConfigured, duffelReturns, duffelSearch, isDuffelToken } from "./duffel.js";
 
 /**
- * Google Flights results through SerpApi (https://serpapi.com/google-flights-api).
- * The key (SERPAPI_API_KEY) is read on the server only; each call uses one search from the SerpApi plan.
+ * Flight search for voice requests. Duffel when DUFFEL_ACCESS_TOKEN is set (BR-VB-10, server/duffel.ts);
+ * otherwise, or when the Duffel search fails, Google Flights results through SerpApi (https://serpapi.com/google-flights-api).
+ * Keys are read on the server only; each SerpApi call uses one search from the SerpApi plan (250 a month).
  */
 const ENDPOINT = "https://serpapi.com/search.json";
 const CLASS: Record<FlightQuery["cabin"], string> = { Economy: "1", "Premium economy": "2", Business: "3", First: "4" };
 const STOPS: Record<FlightQuery["stops"], string> = { any: "0", nonstop: "1", "1": "2" };
 
-export const flightsConfigured = () => Boolean(process.env.SERPAPI_API_KEY?.trim());
+const serpConfigured = () => Boolean(process.env.SERPAPI_API_KEY?.trim());
+export const flightsConfigured = () => duffelConfigured() || serpConfigured();
 
 function params(q: FlightQuery): Record<string, string> {
   return {
@@ -102,6 +105,14 @@ function toList(body: RawResponse): FlightOption[] {
 }
 
 export async function searchFlights(q: FlightQuery, auto = false): Promise<FlightSearch> {
+  if (duffelConfigured()) {
+    try { return await duffelSearch(q, auto); }
+    catch (e) {
+      // SerpApi stays as the backup (decided at final testing whether to remove it).
+      if (!serpConfigured()) throw e;
+      console.warn(`[flights] Duffel search failed, using Google Flights through SerpApi: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const body = await call(params(q));
   const range = body.price_insights?.typical_price_range;
   return {
@@ -113,12 +124,64 @@ export async function searchFlights(q: FlightQuery, auto = false): Promise<Fligh
     typical: Array.isArray(range) && range.length === 2 ? [num(range[0]), num(range[1])] : null,
     ...(auto ? { auto: true } : {}),
     currency: currencyForAirport(q.from),
+    source: "google",
   };
 }
 
 /** Return flights that go with one outbound flight of a return-trip search (prices are for the whole round trip). */
 export async function returnFlights(q: FlightQuery, departureToken: string): Promise<FlightOption[]> {
   if (!q.return) throw new HttpError(400, "This search is one way, so there are no return flights.");
+  if (isDuffelToken(departureToken)) return duffelReturns(departureToken);
   const body = await call({ ...params(q), departure_token: departureToken });
   return toList(body);
+}
+
+/**
+ * The Top 3 for a search, saved with it. For a return trip, each pick gets its return flight now
+ * (the lowest whole-trip price, then the shortest), so neither Sunny nor the customer chooses it separately.
+ * Searches used: one way 0 more; return trip 1 per pick (3), plus at most 1 when a pick has no return flights
+ * and is replaced by the next one. Duffel loads returns from the search it already made (no new search).
+ * Never throws: a pick whose returns can't be loaded keeps back: null (Sunny can still press Choose return).
+ */
+export async function withTopPicks(search: FlightSearch, airline: string): Promise<FlightSearch> {
+  const first = topThree(search.options, airline);
+  if (!search.query.return || !first.length) return { ...search, top: first };
+
+  type Looked = { pick: TopPick; back: FlightOption | null; failed: boolean };
+  const look = async (pick: TopPick): Promise<Looked> => {
+    if (!pick.option.departureToken) return { pick, back: null, failed: true };
+    try {
+      return { pick, back: bestReturn(await returnFlights(search.query, pick.option.departureToken)), failed: false };
+    } catch (e) {
+      console.warn(`[flights] return flights for a Top 3 pick failed: ${e instanceof Error ? e.message : String(e)}`);
+      return { pick, back: null, failed: true };
+    }
+  };
+  const looked = await Promise.all(first.map(look));
+
+  // A pick with no return flights at all is dropped; the first one is replaced by the cheapest flight on a new
+  // airline that isn't much slower (one more search at most).
+  const empty = looked.filter((l) => !l.back && !l.failed);
+  let extra: Looked | null = null;
+  if (empty.length) {
+    const tried = new Set(looked.map((l) => l.pick.option.id));
+    const used = new Set(looked.filter((l) => l.back || l.failed).flatMap((l) => carriersOf(l.pick.option)));
+    const quickest = Math.min(...search.options.map((o) => o.minutes).filter((m) => m > 0));
+    const fresh = [...search.options]
+      .filter((o) => !tried.has(o.id) && o.departureToken && carriersOf(o).every((c) => !used.has(c)))
+      .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+    const next = fresh.find((o) => o.minutes <= quickest * 1.5) ?? fresh[0];
+    if (next) extra = await look({ option: next, reason: "Good value" });
+  }
+
+  const top: TopPick[] = [];
+  for (const l of looked) {
+    if (l.back || l.failed) top.push(toPick(l));
+    else if (extra?.back && l === empty[0]) top.push(toPick(extra));
+  }
+  return { ...search, top };
+
+  function toPick(l: Looked): TopPick {
+    return { ...l.pick, back: l.back, price: l.back ? l.back.price ?? l.pick.option.price : l.pick.option.price };
+  }
 }

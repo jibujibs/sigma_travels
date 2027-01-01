@@ -30,3 +30,28 @@ export function takeVoiceLink(): string | null {
   try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
   return id;
 }
+
+/* ---------- ?pnr=<PNR>: links in Sunny's payment emails open that booking on Sabre payments ---------- */
+const PNR_KEY = "sigma-pnr-link";
+
+/** Call once before the app renders. */
+export function capturePnrLink(): void {
+  try {
+    const url = new URL(window.location.href);
+    const pnr = url.searchParams.get("pnr");
+    if (pnr === null) return;
+    url.searchParams.delete("pnr");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (/^[A-Za-z0-9]{6}$/.test(pnr)) sessionStorage.setItem(PNR_KEY, pnr.toUpperCase());
+  } catch { /* storage blocked: the desk opens empty, as before */ }
+}
+
+export function peekPnrLink(): string | null {
+  try { return sessionStorage.getItem(PNR_KEY); } catch { return null; }
+}
+
+export function takePnrLink(): string | null {
+  const pnr = peekPnrLink();
+  try { sessionStorage.removeItem(PNR_KEY); } catch { /* ignore */ }
+  return pnr;
+}

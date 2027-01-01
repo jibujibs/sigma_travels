@@ -44,12 +44,18 @@ Traveller's home airport (background only, not part of the request): ${origin ||
    specific = true only when the request asks for some of these parts and not a whole trip ("flights to Dubai", "hotels in Dubai", "Dubai flight and hotel"). Then set only the asked parts to true.
    specific = false when it asks for a vacation, holiday, trip, tour, visit, "N days in" a place, a full plan, or names only a place or an idea. Then set all four to true.
 3. origin: only if the request itself says where the traveller flies FROM ("from Trivandrum", "Trivandrum to Dubai", "flying out of London"), give that city and its main airport IATA code. Use null if the request doesn't say; never use the home airport line above as origin.
+4. request_type: what the request is.
+   - "place": it names a place you identified (then destination is set).
+   - "idea": it describes a kind of trip with no place named, e.g. "quiet beach with good food", "honeymoon", "somewhere cold in December", "family holiday".
+   - "unknown": anything else, e.g. random letters or words ("xyz", "asdf"), or a place name you cannot identify.
+   Use "idea" only when the request clearly describes a kind of trip. When unsure, use "unknown".
 
 Reply with only JSON:
-{"destination":{"city":"","country":"","airport":"IATA"} or null,"origin":{"city":"","airport":"IATA"} or null,"specific":false,"needs":{"flights":true,"hotel":true,"car":true,"itinerary":true}}`;
+{"destination":{"city":"","country":"","airport":"IATA"} or null,"origin":{"city":"","airport":"IATA"} or null,"specific":false,"needs":{"flights":true,"hotel":true,"car":true,"itinerary":true},"request_type":"place|idea|unknown"}`;
 }
 
-export function planPrompt(b: TripBrief, d: { city: string; country: string; airport: string }, needs: Needs = ALL_NEEDS): string {
+/** fx: when the planner uses live Duffel prices, the currencies Gemini also gives exchange rates for (same call). */
+export function planPrompt(b: TripBrief, d: { city: string; country: string; airport: string }, needs: Needs = ALL_NEEDS, fx: { codes: string[]; into: string } | null = null): string {
   const full = needs.flights && needs.hotel && needs.car && needs.itinerary;
   const parts = [needs.flights && "flights", needs.hotel && "a hotel", needs.car && "a rental car", needs.itinerary && "a day-by-day plan"].filter(Boolean).join(", ");
   const where = `${d.city}${d.country ? ", " + d.country : ""}${d.airport ? " (" + d.airport + ")" : ""}`;
@@ -74,6 +80,10 @@ export function planPrompt(b: TripBrief, d: { city: string; country: string; air
     rules.push(`- ${needs.hotel || needs.car ? `Use the tokens ${[needs.hotel && "{hotel}", needs.car && "{car}"].filter(Boolean).join(" and ")} in stop names or notes instead of a specific ${[needs.hotel && "hotel", needs.car && "car"].filter(Boolean).join(" or ")} name (e.g. ${needs.hotel ? `"Check in · {hotel}"` : `note "{car}"`}). ` : "Do not add hotel or car stops. "}Use kind "hotel" for check-in/out, "car" for pickup/drop, "visit" for sights and meals. 4 to 6 stops a day, time "HH:MM".`);
     rules.push(`- closed: weekday numbers when that place is closed (0=Sun … 6=Sat), [] if open daily or unsure.`);
     shape.push(`"food_per_person_day":0,"activities_per_person":0,"days":[{"title":"short","stops":[{"time":"HH:MM","name":"","note":"short","kind":"visit","closed":[]}]}]`);
+  }
+  if (fx?.codes.length) {
+    rules.push(`- fx: today's approximate value of 1 ${fx.codes.join(", 1 ")} in ${fx.into}.`);
+    shape.push(`"fx":{${fx.codes.map((c) => `"${c}":0`).join(",")}}`);
   }
   shape.push(`"tips":["${needs.itinerary ? "5 short practical tips: visa, money, transport, etiquette, packing" : `3 to 5 short practical tips about ${parts} only (e.g. visa, baggage, airport, check-in), no sightseeing`}"]`);
   const only = full ? "" : `\nThe traveller asked ONLY for ${parts}. Do not add anything else: no sightseeing, no day plan, no other sections.`;

@@ -6,7 +6,8 @@ import type { Booking } from "../shared/booking.js";
  * Try SGM7QX (Kochi–Dubai return, 2 adults), TRV4LM (Trivandrum–Singapore, family),
  * SFO2NY (San Francisco–New York, USD) and PAID01 (already paid in Sabre).
  */
-// Ticketing deadlines are kept a few days ahead of today, so the samples never expire mid-demo.
+// Flights and ticketing deadlines are kept ahead of today, so the samples never expire mid-demo
+// (the deadline always comes before the first flight).
 const inDays = (days: number, time: string) => `${new Date(Date.now() + days * 864e5).toISOString().slice(0, 10)}T${time}`;
 
 const samples = (): Booking[] => [
@@ -18,8 +19,8 @@ const samples = (): Booking[] => [
       { name: "BIJU/ARJUN MR", type: "ADT", passport: "7765" },
     ],
     segments: [
-      { airline: "Emirates", flight: "EK 531", from: "COK", fromCity: "Kochi", to: "DXB", toCity: "Dubai", depart: "2026-11-20T04:25", arrive: "2026-11-20T07:10", cabin: "Economy (Y)", status: "HK", baggage: "30 kg" },
-      { airline: "Emirates", flight: "EK 530", from: "DXB", fromCity: "Dubai", to: "COK", toCity: "Kochi", depart: "2026-11-27T21:05", arrive: "2026-11-28T02:40", cabin: "Economy (Y)", status: "HK", baggage: "30 kg" },
+      { airline: "Emirates", flight: "EK 531", from: "COK", fromCity: "Kochi", to: "DXB", toCity: "Dubai", depart: inDays(24, "04:25"), arrive: inDays(24, "07:10"), cabin: "Economy (Y)", status: "HK", baggage: "30 kg" },
+      { airline: "Emirates", flight: "EK 530", from: "DXB", fromCity: "Dubai", to: "COK", toCity: "Kochi", depart: inDays(31, "21:05"), arrive: inDays(32, "02:40"), cabin: "Economy (Y)", status: "HK", baggage: "30 kg" },
     ],
     fare: { currency: "INR", base: 38400, taxes: 9180, total: 47580 },
     ticketingDeadline: inDays(7, "23:59"),
@@ -36,8 +37,8 @@ const samples = (): Booking[] => [
       { name: "NAIR/MEERA MISS", type: "CHD", passport: "9014" },
     ],
     segments: [
-      { airline: "Singapore Airlines", flight: "SQ 525", from: "TRV", fromCity: "Trivandrum", to: "SIN", toCity: "Singapore", depart: "2026-12-18T23:50", arrive: "2026-12-19T07:00", cabin: "Economy (V)", status: "HK", baggage: "30 kg" },
-      { airline: "Singapore Airlines", flight: "SQ 524", from: "SIN", fromCity: "Singapore", to: "TRV", toCity: "Trivandrum", depart: "2026-12-26T20:25", arrive: "2026-12-26T22:30", cabin: "Economy (V)", status: "HK", baggage: "30 kg" },
+      { airline: "Singapore Airlines", flight: "SQ 525", from: "TRV", fromCity: "Trivandrum", to: "SIN", toCity: "Singapore", depart: inDays(20, "23:50"), arrive: inDays(21, "07:00"), cabin: "Economy (V)", status: "HK", baggage: "30 kg" },
+      { airline: "Singapore Airlines", flight: "SQ 524", from: "SIN", fromCity: "Singapore", to: "TRV", toCity: "Trivandrum", depart: inDays(28, "20:25"), arrive: inDays(28, "22:30"), cabin: "Economy (V)", status: "HK", baggage: "30 kg" },
     ],
     fare: { currency: "INR", base: 82500, taxes: 21640, total: 104140 },
     ticketingDeadline: inDays(10, "18:00"),
@@ -50,8 +51,8 @@ const samples = (): Booking[] => [
     createdAt: "2026-10-22T08:05",
     passengers: [{ name: "PATEL/RAHUL MR", type: "ADT", passport: "3307" }],
     segments: [
-      { airline: "United Airlines", flight: "UA 1784", from: "SFO", fromCity: "San Francisco", to: "JFK", toCity: "New York", depart: "2026-11-12T07:00", arrive: "2026-11-12T15:35", cabin: "Economy (K)", status: "HK", baggage: "1 checked bag" },
-      { airline: "United Airlines", flight: "UA 2215", from: "JFK", fromCity: "New York", to: "SFO", toCity: "San Francisco", depart: "2026-11-16T18:10", arrive: "2026-11-16T21:45", cabin: "Economy (K)", status: "HK", baggage: "1 checked bag" },
+      { airline: "United Airlines", flight: "UA 1784", from: "SFO", fromCity: "San Francisco", to: "JFK", toCity: "New York", depart: inDays(14, "07:00"), arrive: inDays(14, "15:35"), cabin: "Economy (K)", status: "HK", baggage: "1 checked bag" },
+      { airline: "United Airlines", flight: "UA 2215", from: "JFK", fromCity: "New York", to: "SFO", toCity: "San Francisco", depart: inDays(18, "18:10"), arrive: inDays(18, "21:45"), cabin: "Economy (K)", status: "HK", baggage: "1 checked bag" },
     ],
     fare: { currency: "USD", base: 412, taxes: 74.6, total: 486.6 },
     ticketingDeadline: inDays(5, "12:00"),
@@ -64,7 +65,7 @@ const samples = (): Booking[] => [
     createdAt: "2026-10-18T11:30",
     passengers: [{ name: "THOMAS/JOSEPH MR", type: "ADT", passport: "6620" }],
     segments: [
-      { airline: "Qatar Airways", flight: "QR 517", from: "COK", fromCity: "Kochi", to: "DOH", toCity: "Doha", depart: "2026-11-05T04:00", arrive: "2026-11-05T06:15", cabin: "Economy (N)", status: "HK", baggage: "25 kg" },
+      { airline: "Qatar Airways", flight: "QR 517", from: "COK", fromCity: "Kochi", to: "DOH", toCity: "Doha", depart: inDays(9, "04:00"), arrive: inDays(9, "06:15"), cabin: "Economy (N)", status: "HK", baggage: "25 kg" },
     ],
     fare: { currency: "INR", base: 18200, taxes: 4950, total: 23150 },
     ticketingDeadline: inDays(3, "23:59"),
@@ -79,4 +80,21 @@ export const SAMPLE_PNRS = samples().map((b) => b.pnr);
 /** Same contract as the real Sabre Get Booking will have: PNR in, booking out (or null if not found). */
 export async function getSampleBooking(pnr: string): Promise<Booking | null> {
   return samples().find((x) => x.pnr === pnr.trim().toUpperCase()) ?? null;
+}
+
+/** Sample bookings matching a passenger name ("aiswarya", "biju arjun", "NAIR/MEERA") or a phone number (at least 6 digits). */
+export async function searchSampleBookings(query: string): Promise<Booking[]> {
+  const digits = query.replace(/\D/g, "");
+  if (!/\p{L}/u.test(query) && digits.length >= 6) {
+    return samples().filter((b) => {
+      const phone = b.contact.phone.replace(/\D/g, "");
+      return phone.includes(digits);
+    });
+  }
+  const words = query.toUpperCase().split(/[\s/,]+/).map((w) => w.replace(/[^A-Z-]/g, "")).filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  return samples().filter((b) => b.passengers.some((p) => {
+    const parts = p.name.split(/[\s/]+/);
+    return words.every((w) => parts.some((x) => x.startsWith(w)));
+  }));
 }

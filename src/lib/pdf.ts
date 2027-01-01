@@ -1,7 +1,7 @@
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import { addDays, fmtDate, fmtLong, originCity, parseISO, planCur } from "./format";
 import { moneyPdf } from "../../shared/currency";
-import { buildDays, FOOD_LABEL, homeCode, needsList, picks, planNeeds, price, tripLength, type PlanState } from "./trip";
+import { buildDays, carDays, FOOD_LABEL, homeCode, needsList, picks, planNeeds, price, SOURCE_LABEL, tripLength, type PlanState } from "./trip";
 
 export { safe } from "../../shared/pdfText";
 import { safe } from "../../shared/pdfText";
@@ -130,7 +130,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
     ["Style", brief.budget],
     n.itinerary ? ["Food", FOOD_LABEL[state.food]] : ["Includes", needsList(n).join(", ")],
     n.car
-      ? ["Rental car", state.carOn && car && plan.car_days ? `${plan.car_days} day${plan.car_days > 1 ? "s" : ""}` : "Not included"]
+      ? ["Rental car", state.carOn && car ? `${carDays(state)} day${carDays(state) > 1 ? "s" : ""}` : "Not included"]
       : ["Travellers", `${brief.pax} adult${brief.pax > 1 ? "s" : ""}`],
   ];
   meta.forEach(([k, v], i) => {
@@ -157,7 +157,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
     const rows: string[][] = [];
     if (n.hotel && hotel) rows.push(["Hotel", `${hotel.name}${hotel.area ? ", " + hotel.area : ""}${hotel.tier ? " (" + hotel.tier + ")" : ""}`, `${inrPlain(hotel.rate_inr)} / room / night · ${q.rooms} room${q.rooms > 1 ? "s" : ""} × ${q.nights} night${q.nights > 1 ? "s" : ""}${plan.hotel_tax_pct ? ` + ${plan.hotel_tax_pct}% tax` : ""}`]);
     if (n.car) {
-      if (state.carOn && car && plan.car_days > 0) rows.push(["Rental car", `${car.name}${car.company ? " · " + car.company : ""} (${car.mode}, ${car.seats} seats)`, `${inrPlain(car.daily_inr)} / day × ${plan.car_days} day${plan.car_days > 1 ? "s" : ""}${car.includes ? " · " + car.includes : ""}`]);
+      if (state.carOn && car) rows.push(["Rental car", `${car.name}${car.company ? " · " + car.company : ""} (${car.mode}, ${car.seats} seats)`, `${inrPlain(car.daily_inr)} / day × ${carDays(state)} day${carDays(state) > 1 ? "s" : ""}${car.includes ? " · " + car.includes : ""}${car.test ? " · Duffel test data (demo), not a real price" : ""}`]);
       else rows.push(["Rental car", "Not included", plan.car_note || ""]);
     }
     table([{ h: "Item", w: 0.16 }, { h: "Choice", w: 0.42 }, { h: "Details", w: 0.42 }], rows);
@@ -181,7 +181,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
   heading("Estimated cost");
   table(
     [{ h: "Item", w: 0.24 }, { h: "How it adds up", w: 0.52 }, { h: "Amount", w: 0.24, align: "right" }],
-    [...q.lines.map((l) => [l.label, l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
+    [...q.lines.map((l) => [l.label, l.src ? `${l.why} · ${SOURCE_LABEL[l.src]}` : l.why, inrPlain(l.value)]), ["Total", `${inrPlain(q.perPerson)} per person`, inrPlain(q.total)]],
     { boldLast: true },
   );
 

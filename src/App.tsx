@@ -17,7 +17,6 @@ import { api, ApiError, type Profile, type TripSummary } from "./lib/api";
 import { copilotContext } from "./lib/context";
 import { getGuestId } from "./lib/guest";
 import { addDays, iso, todayUTC } from "./lib/format";
-import { briefFromTrip, clearPlannerPrefill, peekPlannerPrefill, prefillMessage } from "./lib/plannerPrefill";
 import { downloadTripPdf } from "./lib/pdf";
 import { bestReturn, needsList, planNeeds, price, tripLength, type PlanState } from "./lib/trip";
 
@@ -59,15 +58,11 @@ interface Props {
 
 export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: Props) {
   // "From" starts at the account's home airport; it can still be changed for a single search.
-  // "Open in AI Trip Planner" from a voice message fills the form once.
-  const [prefill] = useState(peekPlannerPrefill);
-  useEffect(() => { if (prefill) clearPlannerPrefill(); }, [prefill]);
   const [brief, setBrief] = useState<TripBrief>(() => {
     const b = loadBrief();
     const home = user.homeAirport ? { ...b, origin: user.homeAirport } : b;
-    return prefill ? briefFromTrip(home, prefill.trip, iso(todayUTC())) : home;
+    return home;
   });
-  const [prefillNote, setPrefillNote] = useState(prefill ? prefillMessage(prefill.from, prefill.trip) : "");
   const [editAirport, setEditAirport] = useState(false);
   const [recs, setRecs] = useState<Recommendation[] | null>(null);
   const [recsCur, setRecsCur] = useState("USD");
@@ -169,6 +164,16 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
         catch (e) { if ((e as Error).name === "AbortError") throw e; console.warn("Couldn't read the request:", (e as Error).message); return failed; }
       });
       if (!intent) return; // stopped
+      if (!intent.destination && intent.kind === "unknown") {
+        // Not a place the AI knows (even with interests ticked): clear the last search and say so.
+        setRecs(null);
+        setPlanState(null);
+        setError(null);
+        const typed = brief.idea.trim().replace(/\s+/g, " ").slice(0, 60);
+        setFormError(`We couldn't find "${typed}". Check the spelling, add a nearby city or famous spot, or pick a famous spot above.`);
+        document.getElementById("idea")?.focus();
+        return;
+      }
       setCap(intent.budget ?? null);
       const notes: string[] = [];
       // The city the request says they fly from always beats the home airport in the From box.
@@ -222,7 +227,7 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
     const label = isFullTrip(needs) ? `Planning ${place.city}: flights, hotel, car and ${b.days} days` : `Finding ${needsText(needs)} for ${place.city}`;
     const r = await run(label, (s) => api.plan(b, place, s));
     if (!r) return;
-    setPlanState({ brief: { ...b }, plan: r.plan, sel: { out: 0, ret: bestReturn(r.plan), hotel: 0, car: 0 }, carOn: r.plan.car_days > 0, food: "mid" });
+    setPlanState({ brief: { ...b }, plan: r.plan, sel: { out: 0, ret: bestReturn(r.plan), hotel: 0, car: 0 }, carOn: needs.car && r.plan.cars.length > 0, food: "mid" });
     setModel(r.model);
     toast(`${place.city} ${isFullTrip(needs) ? "plan" : needsText(needs)} ready`);
     setTimeout(() => document.getElementById("plan")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
@@ -311,13 +316,6 @@ export default function App({ user, onSaveHomeAirport, onSignOut, nav, brand }: 
             toast(`Home airport set to ${airport}`);
           }}
         />
-      )}
-
-      {prefillNote && (
-        <div className="status" role="status">
-          <div className="msg"><span>🎤 {prefillNote}</span></div>
-          <button className="btn" onClick={() => setPrefillNote("")}>Dismiss</button>
-        </div>
       )}
 
       {showAlerts && alerts && <PriceAlerts alerts={alerts} onChange={putAlert} onClose={() => setShowAlerts(false)} toast={toast} />}

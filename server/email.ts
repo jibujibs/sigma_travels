@@ -26,6 +26,9 @@ const list = (v: string | undefined) => (v ?? "").split(",").map((e) => e.trim()
 const gmailUser = () => process.env.GMAIL_USER?.trim() ?? "";
 const gmailPass = () => (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, ""); // Google shows it in groups of 4
 
+/** Sunny's notification addresses (NOTIFY_EMAIL, default CONTACT_EMAIL): used to send him a copy of customer emails. */
+export const sunnyAddresses = (): string[] => (process.env.NOTIFY_EMAIL?.trim() ? list(process.env.NOTIFY_EMAIL) : [CONTACT_EMAIL]);
+
 /** True when emails can reach any address (needed to email a customer). */
 export const canEmailAnyone = (): boolean => Boolean(gmailUser() && gmailPass());
 

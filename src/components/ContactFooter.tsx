@@ -1,10 +1,10 @@
 import { CONTACT_EMAIL } from "../../shared/contact";
-/** Sigma Travel & Tours contact details, as on sigmatravelplan.com/content/3415/1/contact-details. */
+/** Sigma Tours & Travels contact details, as on sigmatravelplan.com/content/3415/1/contact-details. */
 export function ContactFooter() {
   return (
-    <footer className="contact-foot" aria-label="Contact Sigma Travel & Tours">
+    <footer className="contact-foot" aria-label="Contact Sigma Tours & Travels">
       <div className="cf-col">
-        <b className="cf-name">Sigma Travel &amp; Tours</b>
+        <b className="cf-name">Sigma Tours &amp; Travels</b>
         <address>12959 Jupiter Road, Suite 100<br />Dallas, TX 75238</address>
       </div>
       <div className="cf-col">
@@ -21,7 +21,7 @@ export function ContactFooter() {
   );
 }
 
-/** Customer tab: the "Talk to Sunny" card beside Find your booking. */
+/** Customer tab: the "Talk to Sunny" card beside the voice message. */
 export function TalkToSunny() {
   return (
     <section className="desk-hero talk-card" aria-labelledby="talk-h">

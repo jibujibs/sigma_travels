@@ -161,7 +161,7 @@ export async function buildItineraryPdf(customer: PdfCustomer, items: ShortlistI
     page = p;
     const fy = M + 16;
     p.drawLine({ start: { x: M, y: fy + 16 }, end: { x: PW - M, y: fy + 16 }, thickness: 0.5, color: C.line });
-    text("Fares are from Google Flights on the date above and can change until the tickets are booked. Times are local.", M, fy + 4, 8, font, C.muted);
+    text("Fares are online fares on the date above and can change until the tickets are booked. Times are local.", M, fy + 4, 8, font, C.muted);
     text(CONTACT.company, M, fy - 10, 8.5, bold);
     text(`${CONTACT.address}  ·  ${CONTACT.phone}  ·  ${CONTACT.email}  ·  ${CONTACT.web}`, M, fy - 22, 8, font, C.muted);
     if (pages.length > 1) right(`Page ${i + 1} of ${pages.length}`, PW - M, fy + 4, 8, font, C.muted);

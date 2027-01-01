@@ -100,7 +100,7 @@ export function IdeaForm({ brief, onChange, onSubmit, busy, error, originError, 
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSubmit(); } }} />
             {brief.idea && <button type="button" className="clear" onClick={() => set("idea", "")}>✕ Clear</button>}
           </div>
-          {error && <p className="err-text">{error}</p>}
+          {error && <p className="err-text" role="alert">{error}</p>}
           <span className="lbl sp">Or pick a famous spot</span>
           <div className="chips">
             {SPOTS.map((s) => <button type="button" key={s} className="chip spot" aria-pressed={brief.idea === s} onClick={() => set("idea", s)}>{s}</button>)}

@@ -147,6 +147,10 @@ export interface PaymentLinkRow {
   sabre_error?: string | null;
   ticket_numbers?: { passenger: string; number: string }[] | null;
   ticketed_at?: string | null;
+  // Customer email and "Something is wrong" (columns from supabase/payment_links_br5.sql)
+  emailed_at?: string | null;
+  paused_at?: string | null;
+  issue?: { kind: string; message: string; at: string } | null;
 }
 
 // "*" so the app keeps working before the Sabre columns are added.
@@ -173,6 +177,11 @@ export async function updatePaymentLink(token: string, patch: Partial<PaymentLin
   const filter = `token=eq.${enc(token)}${onlyIfStatus ? `&status=eq.${onlyIfStatus}` : ""}`;
   const rows = await rest<PaymentLinkRow[]>("updating the payment link", `payment_links?${filter}&select=${LINK_COLS}`, { method: "PATCH", body: patch, prefer: "return=representation" });
   return rows[0] ?? null;
+}
+
+/** Links the customer paused with "Something is wrong" and Sunny hasn't replaced yet (a new link expires the old one). */
+export async function pausedPaymentLinks(limit = 30): Promise<PaymentLinkRow[]> {
+  return rest<PaymentLinkRow[]>("loading reported problems", `payment_links?select=${LINK_COLS}&status=eq.sent&paused_at=not.is.null&order=paused_at.desc&limit=${limit}`);
 }
 
 /* ---------- trips (itineraries table) ---------- */

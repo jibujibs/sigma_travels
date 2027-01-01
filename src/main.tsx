@@ -3,11 +3,13 @@ import { createRoot } from "react-dom/client";
 import Root from "./Root";
 import { PayPage } from "./pay/PayPage";
 import { ChoosePage } from "./choose/ChoosePage";
-import { captureVoiceLink } from "./lib/voiceLink";
+import { capturePnrLink, captureVoiceLink } from "./lib/voiceLink";
 import "./styles.css";
 
 // "?voice=<id>" from a link in Sunny's email: remembered before sign-in, opened in the Agent tab.
 captureVoiceLink();
+// "?pnr=<PNR>" from Sunny's payment emails: opens that booking on Sabre payments.
+capturePnrLink();
 
 const payToken = /^\/pay\/([A-Za-z0-9_-]{24,64})\/?$/.exec(window.location.pathname)?.[1];
 const chooseToken = /^\/choose\/([A-Za-z0-9_-]{24,64})\/?$/.exec(window.location.pathname)?.[1];

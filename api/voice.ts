@@ -9,9 +9,9 @@ import { originOf } from "../server/payments.js";
 import { downloadAudio, insertVoice, isMissingColumn, listVoiceLight, signedAudioUrl, updateVoice, uploadAudio, voiceByChooseToken, voiceById, type VoiceListRow, type VoiceRow } from "../server/supabase.js";
 import { checkPassengers, chooseSubmitSchema, isInternational, type ChoiceRecord, type ChooseView, type CustomerChoice } from "../shared/choose.js";
 import { choiceForCustomer, choiceForSunny } from "../server/chooseEmail.js";
-import { flightsConfigured, returnFlights, searchFlights } from "../server/flights.js";
+import { flightsConfigured, returnFlights, searchFlights, withTopPicks } from "../server/flights.js";
 import { readTrip, transcribe } from "../server/voice.js";
-import { autoSearchBlockers, currencyOf, queryFromTrip, topThree, type FlightQuery, type ShortlistItem, type VoiceFlights } from "../shared/flights.js";
+import { autoSearchBlockers, currencyOf, pickPrice, queryFromTrip, topPicksOf, type FlightQuery, type ShortlistItem, type VoiceFlights } from "../shared/flights.js";
 import { customerQuestions, normalizeTrip, properName, withDateCheck, voicePatchSchema, voiceSubmitSchema, type VoiceCheck, type VoiceRequest, type VoiceTrip } from "../shared/voice.js";
 
 /**
@@ -211,15 +211,16 @@ async function top3Pdf(row: VoiceRow, trip: VoiceTrip | null, origin: string): P
   try {
     const s = flightsOf(row)?.search;
     if (!s?.options.length) return null;
-    const items: ShortlistItem[] = topThree(s.options, trip?.airline ?? "").map((t) => ({
-      id: `${t.option.id}|`, out: t.option, back: null, price: t.option.price, query: s.query, googleUrl: s.googleUrl, addedAt: s.at, currency: currencyOf(s),
+    // Return trip: each pick already holds its return flight (searched with the Top 3), so the PDF shows both.
+    const items: ShortlistItem[] = topPicksOf(s, trip?.airline ?? "").map((t) => ({
+      id: `${t.option.id}|${t.back?.id ?? ""}`, out: t.option, back: t.back ?? null, price: pickPrice(t), query: s.query, googleUrl: s.googleUrl, addedAt: s.at, currency: currencyOf(s),
     }));
     const png = await fetch(`${origin}/sigma-logo.png`, { signal: AbortSignal.timeout(5_000) })
       .then(async (r) => (r.ok && (r.headers.get("content-type") ?? "").includes("png") ? new Uint8Array(await r.arrayBuffer()) : null))
       .catch(() => null);
     const { bytes } = await buildItineraryPdf(
       { name: properName(row.name), phone: row.phone ?? "", email: row.email ?? "" }, items,
-      { logo: png, note: s.query.return ? "Prices are for the whole round trip; the return flight is chosen when booking." : undefined },
+      { logo: png, note: s.query.return ? (items.every((i) => i.back) ? "Prices are for the whole round trip." : "Prices are for the whole round trip; Sunny confirms the return flight when booking.") : undefined },
     );
     const first = (properName(row.name).split(" ")[0] || "customer").replace(/[^A-Za-z0-9]+/g, "");
     return { filename: `Sigma-Top3-${first}-${s.query.depart}.pdf`, content: Buffer.from(bytes), contentType: "application/pdf" };
@@ -244,7 +245,7 @@ async function autoFlights(row: VoiceRow, trip: VoiceTrip | null): Promise<Voice
   if (existing?.search && sameTrip(existing.search.query, query)) return row;
   let flights: VoiceFlights;
   try {
-    flights = { search: await searchFlights(query, true), shortlist: existing?.shortlist ?? [], ...(existing?.emailed ? { emailed: existing.emailed } : {}) };
+    flights = { search: await withTopPicks(await searchFlights(query, true), trip.airline ?? ""), shortlist: existing?.shortlist ?? [], ...(existing?.emailed ? { emailed: existing.emailed } : {}) };
   } catch (e) {
     const reason = e instanceof Error ? e.message : String(e);
     console.warn(`[voice] automatic flight search failed for ${row.id}: ${reason}`);
@@ -372,7 +373,7 @@ export const PATCH = handle(async (request) => {
     const current = await voiceById(body.id);
     if (!current) throw new HttpError(404, "That voice message wasn't found.");
     if (body.query.depart < today()) throw new HttpError(400, "The departure date has passed. Choose a future date.");
-    const search = await searchFlights(body.query);
+    const search = await withTopPicks(await searchFlights(body.query), tripOf(current)?.airline ?? "");
     const prev = flightsOf(current);
     const flights: VoiceFlights = { search, shortlist: prev?.shortlist ?? [], ...(prev?.emailed ? { emailed: prev.emailed } : {}) };
     row = await saveFlights(body.id, flights);

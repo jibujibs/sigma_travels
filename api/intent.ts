@@ -21,6 +21,8 @@ export const POST = handle(async (request) => {
   return json({
     ...intent,
     destination,
+    // A place from Gemini or from the typed words; no kind when Gemini failed (the planner then carries on as before).
+    kind: destination ? "place" : read ? intent.kind : undefined,
     origin: from ?? intent.origin ?? null,
     budget: budgetFromText(idea),
     model: read?.model ?? "",

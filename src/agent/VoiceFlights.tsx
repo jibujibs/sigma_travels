@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { money } from "../../shared/currency";
 import {
-  autoSearchBlockers, CABIN_OPTIONS, currencyOf, dayShift, hm, queryFromTrip, SHORTLIST_MAX, topThree,
+  autoSearchBlockers, CABIN_OPTIONS, currencyOf, dayShift, hm, pickPrice, queryFromTrip, SHORTLIST_MAX, sourceName, topPicksOf,
   timeOnly, travellers, niceTime, type FlightOption, type FlightQuery, type ShortlistItem,
 } from "../../shared/flights";
 import type { VoiceRequest } from "../../shared/voice";
@@ -46,7 +46,7 @@ const sorters: Record<Sort, (a: FlightOption, b: FlightOption) => number> = {
 
 /**
  * Real flights for one voice message (phase C): a search form filled from the trip (Sunny can change
- * everything), Google Flights results to sort and filter, and Sunny's shortlist to copy for the customer.
+ * everything), flight results (Duffel, or Google Flights) to sort and filter, and Sunny's shortlist to copy for the customer.
  */
 export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: VoiceRequest) => void }) {
   const today = todayIso();
@@ -137,7 +137,10 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
   const full = shortlist.length >= SHORTLIST_MAX;
 
   const roundTrip = Boolean(search?.query.return);
-  const top = useMemo(() => topThree(search?.options ?? [], v.trip?.airline ?? ""), [search, v.trip?.airline]);
+  // Saved with the search: on a return trip each pick already holds its return flight (older searches: worked out here, outbound only).
+  const top = useMemo(() => topPicksOf(search, v.trip?.airline ?? ""), [search, v.trip?.airline]);
+  // Picks that are a complete option: every one-way pick, and return-trip picks whose return flight is known.
+  const complete = top.filter((t) => !roundTrip || t.back);
   // Folded only when the Top 3 doesn't already show every flight.
   const canFold = top.length > 0 && (search?.options.length ?? 0) > top.length;
   const folded = canFold && !listOpen;
@@ -147,9 +150,9 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
     return [...new Set((search?.options ?? []).map((o) => o.airline).filter((a) => !inTop.has(a)))];
   }, [search, top]);
   const topReason = useMemo(() => new Map(top.map((t) => [t.option.id, t.reason])), [top]);
-  const topToAdd = top.filter((t) => !inList(t.option, null));
-  // "Add all 3" adds the picks not added yet, as many as Sunny's list still has room for.
-  const addTop = () => search && void saveList([...shortlist, ...topToAdd.slice(0, SHORTLIST_MAX - shortlist.length).map((t) => item(t.option, null))]);
+  const topToAdd = complete.filter((t) => !inList(t.option, t.back ?? null));
+  // "Add all 3" adds the picks not added yet (with their return flights), as many as Sunny's list still has room for.
+  const addTop = () => search && void saveList([...shortlist, ...topToAdd.slice(0, SHORTLIST_MAX - shortlist.length).map((t) => item(t.option, t.back ?? null))]);
 
   const returnsPanel = (o: FlightOption, where: string) => returns?.forId === `${where}:${o.id}` && (
     <div className="vf-returns">
@@ -159,12 +162,12 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
         : returns.options.length === 0 ? <p className="note small">No return flights found for this one.</p>
         : <ol className="vf-list">{returns.options.map((b) => (
           <li key={b.id}><FlightRow cur={cur} o={b} seats={seats}>
-            <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, b)} onClick={() => add(o, b)}>{inList(o, b) ? "✓ Added" : "+ Add"}</button>
+            <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, b)} onClick={() => add(o, b)}>{inList(o, b) ? "✓ Added" : "Add to PDF"}</button>
           </FlightRow></li>))}</ol>}
     </div>);
   const action = (o: FlightOption, where: string) => roundTrip
     ? <button className="btn small-btn" onClick={() => void loadReturns(o, where)} aria-expanded={returns?.forId === `${where}:${o.id}`}>{returns?.forId === `${where}:${o.id}` ? "Hide return flights" : "Choose return →"}</button>
-    : <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, null)} onClick={() => add(o, null)}>{inList(o, null) ? "✓ Added" : "+ Add"}</button>;
+    : <button className="btn solid small-btn" disabled={busy === "save" || full || inList(o, null)} onClick={() => add(o, null)}>{inList(o, null) ? "✓ Added" : "Add to PDF"}</button>;
   // Seats that pay: Google's price is for everyone; a lap infant costs little, so "per person" divides by adults + children.
   const seats = Math.max(1, (search?.query.adults ?? 1) + (search?.query.children ?? 0));
   // Every price in a search is in the starting airport's currency (older searches: rupees).
@@ -218,7 +221,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
   return (
     <section className="vf-box" aria-label={`Flights for ${v.name}`}>
       {!v.flightsSaved && <p className="note small">Search results and Sunny's options aren't kept yet: run <code>alter table public.voice_requests add column if not exists flights jsonb;</code> in the Supabase SQL Editor.</p>}
-      {!search && v.searching && <p className="vf-finding" role="status"><span className="spin" aria-hidden="true" /> Finding flights on Google Flights… the Top 3 will appear here by itself.</p>}
+      {!search && v.searching && <p className="vf-finding" role="status"><span className="spin" aria-hidden="true" /> Finding flights… the Top 3 will appear here by itself.</p>}
       {!search && blockers.length > 0 && <p className="vt-missing" role="note">⚠ Not searched yet. Confirm with the customer: {blockers.join(", ")}. Then fill in below and press Search.</p>}
       {!search && v.flights?.note && <p className="warn-text small">{v.flights.note}</p>}
 
@@ -229,7 +232,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
             <button type="button" aria-pressed={!oneWay} onClick={() => setOneWay(false)}>Round trip</button>
             <button type="button" aria-pressed={oneWay} onClick={() => setOneWay(true)}>One way</button>
           </div>
-          <span className="hint small">{search ? "Change anything and Search again · each search uses 1 of the month's SerpApi searches" : "Filled in from the message · change anything and Search"}</span>
+          <span className="hint small">{search ? (search.source === "duffel" ? "Change anything and Search again" : "Change anything and Search again · each search uses 1 of the month's SerpApi searches") : "Filled in from the message · change anything and Search"}</span>
         </div>
         <div className="vf-bar-row">
           <div className="vf-cell field"><label className="lbl" htmlFor={id("from")}>Leaving from</label>
@@ -278,7 +281,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
             <span className="hint small"> · searched {new Date(search.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
           </p>
 
-          {all.length === 0 ? <p className="note">Google Flights found no flights for these details. Try another date, airport or Stops: Any.</p> : (
+          {all.length === 0 ? <p className="note">{sourceName(search)} found no flights for these details. Try another date, airport or Stops: Any.</p> : (
             <div className="vf-res">
               <aside className="vf-filters" aria-label="Filter flights">
                 <fieldset><legend>Stops</legend>
@@ -303,7 +306,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
 
               <div className="vf-main">
                 <div className="vf-main-head">
-                  <h4><b>{filtersOn ? `${shown.length} of ${all.length}` : all.length} flights</b> <span className="hint small">Google Flights · prices per person, total for {travellers(search.query)} below{roundTrip ? " · whole return trip" : ""}</span></h4>
+                  <h4><b>{filtersOn ? `${shown.length} of ${all.length}` : all.length} flights</b> <span className="hint small">{sourceName(search)} · prices per person, total for {travellers(search.query)} below{roundTrip ? " · whole return trip" : ""}</span></h4>
                   <label className="vf-sortby"><span className="lbl">Sort by</span>
                     <select value={sort} onChange={(e) => { setSort(e.target.value as Sort); setShowAll(false); }}>
                       <option value="best">Recommended</option><option value="price">Cheapest</option><option value="duration">Fastest</option><option value="depart">Departure time</option>
@@ -322,19 +325,25 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
                   <div className="vf-top" aria-label="Top picks">
                     <div className="vf-top-head">
                       <p className="hint small">Top {top.length} · one each from different airlines, so the customer has a real choice. Suggestions only: Sunny decides.</p>
-                      {!roundTrip && top.length > 1 && (
+                      {complete.length > 1 && (
                         <button className="btn solid small-btn" disabled={busy === "save" || full || topToAdd.length === 0} onClick={addTop}>
-                          {topToAdd.length === 0 ? "✓ All added" : topToAdd.length === top.length ? `Add all ${top.length}` : `Add the other ${topToAdd.length}`}
+                          {topToAdd.length === 0 ? "✓ All added" : topToAdd.length === complete.length ? `Add all ${complete.length}` : `Add the other ${topToAdd.length}`}
                         </button>)}
                     </div>
                     <ol className="vf-list">
                       {top.map((t) => (
                         <li key={t.option.id}>
-                          <FlightRow cur={cur} o={t.option} why={t.reason} seats={seats}>{action(t.option, "top")}</FlightRow>
+                          {roundTrip && t.back ? (
+                            <FlightRow cur={cur} o={t.option} back={t.back} price={pickPrice(t)} why={t.reason} seats={seats}>
+                              <button className="btn solid small-btn" disabled={busy === "save" || full || inList(t.option, t.back)} onClick={() => add(t.option, t.back!)}>{inList(t.option, t.back) ? "✓ Added" : "Add to PDF"}</button>
+                            </FlightRow>
+                          ) : <FlightRow cur={cur} o={t.option} why={t.reason} seats={seats}>{action(t.option, "top")}</FlightRow>}
                           {returnsPanel(t.option, "top")}
                         </li>))}
                     </ol>
-                    {roundTrip && <p className="hint small">Return trip: press Choose return on a pick, then + Add the return flight.</p>}
+                    {roundTrip && (complete.length === top.length
+                      ? <p className="hint small">Each pick is the whole trip: outbound and return together, price for the round trip.</p>
+                      : <p className="hint small">The return flight couldn't be loaded for {top.length - complete.length === 1 ? "one pick" : "some picks"}: press Choose return there, then Add to PDF.</p>)}
                     {canFold && (folded ? (
                       <div className="vf-more">
                         <button type="button" className="btn small-btn" aria-expanded="false" onClick={() => setListOpen(true)}>▾ Show {all.length - top.length} more flight{all.length - top.length === 1 ? "" : "s"}</button>
@@ -365,7 +374,7 @@ export function VoiceFlights({ v, onChange }: { v: VoiceRequest; onChange: (r: V
                   </>
                 )}
                 {full && <p className="hint small">Sunny's list is full ({SHORTLIST_MAX}). Remove one to add another.</p>}
-                {search.googleUrl && <p className="small"><a href={search.googleUrl} target="_blank" rel="noreferrer">Open this search in Google Flights ↗</a></p>}
+                {search.googleUrl && <p className="small"><a href={search.googleUrl} target="_blank" rel="noreferrer">{search.source === "duffel" ? "Compare on Google Flights ↗" : "Open this search in Google Flights ↗"}</a></p>}
               </div>
             </div>
           )}
@@ -418,30 +427,48 @@ const cityOf = (code: string, name: string) => AIRPORTS.find((a) => a.endsWith(`
 
 /** One flight, Expedia-style: times on a line with a dot per stop, route and flight numbers, stops, per-person and total price.
  * `why` = the reason on a Top 3 pick; `tag` = "Top pick" on the same flight in the full list. */
-function FlightRow({ o, why, tag, seats, cur, children }: { o: FlightOption; why?: string; tag?: string; seats: number; cur: string; children: React.ReactNode }) {
-  const a = o.legs[0], z = o.legs[o.legs.length - 1], plus = dayShift(a.dep, z.arr);
-  const n = o.layovers.length;
+function FlightRow({ o, back, price: whole, why, tag, seats, cur, children }: { o: FlightOption; back?: FlightOption; price?: number | null; why?: string; tag?: string; seats: number; cur: string; children: React.ReactNode }) {
   const code = (o.legs[0].flightNo.match(/^[A-Z0-9]{2}/)?.[0] ?? o.airline.slice(0, 2)).toUpperCase();
-  return (
-    <div className={`vf-row${tag || why ? " suggested" : ""}`}>
-      <div className="vf-logo" aria-hidden="true">{o.logo ? <img src={o.logo} alt="" width={30} height={30} loading="lazy" /> : code}</div>
-      <div className="vf-when">
+  // With a return flight (a Top 3 pick on a return trip): both flights in one card, price for the whole trip.
+  const price = back ? whole ?? back.price : o.price;
+  const times = (f: FlightOption, label?: string) => {
+    const a = f.legs[0], z = f.legs[f.legs.length - 1], plus = dayShift(a.dep, z.arr);
+    return (
+      <div className="vf-leg">
+        {label && <span className="vf-leg-lbl">{label} · {niceTime(a.dep).slice(0, -6)}</span>}
         <div className="vf-times">
           <b>{timeOnly(a.dep)}</b>
-          <span className="vf-track" aria-hidden="true">{o.layovers.map((l) => <i key={l.airport} />)}</span>
+          <span className="vf-track" aria-hidden="true">{f.layovers.map((l) => <i key={l.airport} />)}</span>
           <b>{timeOnly(z.arr)}{plus > 0 && <sup>+{plus}</sup>}</b>
         </div>
-        <span className="hint small vf-route">{cityOf(a.from, a.fromName)} → {cityOf(z.to, z.toName)} · <b className="vf-air">{o.airline}</b> {o.legs.map((l) => l.flightNo).join(" / ")}</span>
+        <span className="hint small vf-route">{cityOf(a.from, a.fromName)} → {cityOf(z.to, z.toName)} · <b className="vf-air">{f.airline}</b> {f.legs.map((l) => l.flightNo).join(" / ")}</span>
+        {label && <span className="hint small">{stopsText(f)}</span>}
+      </div>
+    );
+  };
+  const stopsText = (f: FlightOption) => `${hm(f.minutes)} · ${f.layovers.length === 0 ? "Nonstop" : `${f.layovers.length} stop${f.layovers.length > 1 ? "s" : ""} via ${f.layovers.map((l) => l.airport).join(", ")}`}${f.layovers.some((l) => l.overnight) ? " · overnight" : ""}`;
+  const stops = (f: FlightOption) => {
+    const n = f.layovers.length;
+    return (
+      <div className="vf-leg">
+        <b>{hm(f.minutes)} · {n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`}</b>
+        <span className="hint small">{n === 0 ? "Direct flight" : f.layovers.map((l) => `${hm(l.minutes)} in ${l.name ? `${l.name.replace(/ (International )?Airport$/i, "")} (${l.airport})` : l.airport}${l.overnight ? " · overnight" : ""}`).join(", ")}</span>
+      </div>
+    );
+  };
+  return (
+    <div className={`vf-row${tag || why ? " suggested" : ""}${back ? " paired" : ""}`}>
+      <div className="vf-logo" aria-hidden="true">{o.logo ? <img src={o.logo} alt="" width={30} height={30} loading="lazy" /> : code}</div>
+      <div className="vf-when">
+        {times(o, back ? "Outbound" : undefined)}
+        {back && times(back, "Return")}
         {why && <span className={`vf-why ${/cheap/i.test(why) ? "cheap" : /google/i.test(why) ? "best" : "value"}`}>{why}</span>}
         {tag && <span className="vf-why best">{tag}</span>}
       </div>
-      <div className="vf-stops">
-        <b>{hm(o.minutes)} · {n === 0 ? "Nonstop" : `${n} stop${n > 1 ? "s" : ""}`}</b>
-        <span className="hint small">{n === 0 ? "Direct flight" : o.layovers.map((l) => `${hm(l.minutes)} in ${l.name ? `${l.name.replace(/ (International )?Airport$/i, "")} (${l.airport})` : l.airport}${l.overnight ? " · overnight" : ""}`).join(", ")}</span>
-      </div>
+      {!back && <div className="vf-stops">{stops(o)}</div>}
       <div className="vf-price">
-        <b>{o.price == null ? "—" : money(o.price / seats, cur)}</b>
-        <span className="hint small">{seats > 1 && o.price != null ? `per person · ${money(o.price, cur)} total` : "total"}</span>
+        <b>{price == null ? "—" : money(price / seats, cur)}</b>
+        <span className="hint small">{seats > 1 && price != null ? `per person · ${money(price, cur)} total` : "total"}{back ? " · round trip" : ""}</span>
         <div className="vf-act">{children}</div>
       </div>
     </div>
