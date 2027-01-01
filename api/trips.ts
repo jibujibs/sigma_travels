@@ -124,7 +124,7 @@ export const PATCH = handle(async (request) => {
 <p style="margin:0 0 12px">Trip itinerary from the Sigma Travels AI Trip Planner, sent by ${esc(user.name || user.email)}. The full itinerary is attached as a PDF.</p>
 ${body.note ? `<p style="margin:0 0 12px;padding:10px 14px;background:#f6f7f9;border-left:3px solid #c8472b;border-radius:6px">${esc(body.note).replace(/\n/g, "<br>")}</p>` : ""}
 <pre style="${font}white-space:pre-wrap;font-size:14px;background:#f6f7f9;border-radius:8px;padding:12px 14px;margin:0">${esc(body.text)}</pre>
-<p style="margin:12px 0 0;font-size:12px;color:#6b7480">Prices are AI estimates, not live fares. Check availability before booking.</p></div>`;
+<p style="margin:12px 0 0;font-size:12px;color:#6b7480">Prices are not confirmed fares: the estimate above shows where each price comes from (live price, Duffel test data or Gemini estimate). Check availability before booking.</p></div>`;
   const r = await sendEmail({
     subject: body.subject, html, text: `${body.note ? body.note + "\n\n" : ""}${body.text}\n\nThe full itinerary is attached as a PDF.`,
     to, cc: [], replyTo: user.email || undefined,

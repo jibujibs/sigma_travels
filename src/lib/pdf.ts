@@ -201,7 +201,7 @@ export async function buildTripPdf(state: PlanState): Promise<{ bytes: Uint8Arra
   const pages = doc.getPages();
   pages.forEach((p, i) => {
     p.drawLine({ start: { x: M, y: M + 6 }, end: { x: PW - M, y: M + 6 }, thickness: 0.5, color: C.line });
-    p.drawText(safe("Sigma Travels · Prices are AI estimates generated with Gemini, not live fares. Verify before booking."), { x: M, y: M - 8, size: 7.5, font, color: C.muted });
+    p.drawText(safe(`Sigma Travels · ${q.lines.some((l) => l.src === "test") ? "Includes Duffel test data (not real prices) and Gemini estimates." : q.lines.some((l) => l.src === "live") ? "Prices are live Duffel prices and Gemini estimates; they can change." : "Prices are AI estimates generated with Gemini, not live fares."} Verify before booking.`), { x: M, y: M - 8, size: 7.5, font, color: C.muted });
     const label = `Page ${i + 1} of ${pages.length}`;
     p.drawText(label, { x: PW - M - font.widthOfTextAtSize(label, 7.5), y: M - 8, size: 7.5, font, color: C.muted });
   });

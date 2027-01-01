@@ -162,7 +162,7 @@ export function IdeaForm({ brief, onChange, onSubmit, busy, error, originError, 
         <button className="btn solid big" type="submit" disabled={busy}>✦ Plan my trip</button>
         <div className="go-sum">
           <b>{summary}</b>
-          <span>{detail ? `${detail} · ` : ""}Powered by Google Gemini; prices are estimates, not live fares.</span>
+          <span>{detail ? `${detail} · ` : ""}Powered by Google Gemini; each price shows where it comes from.</span>
         </div>
       </div>
     </form>

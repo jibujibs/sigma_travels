@@ -102,6 +102,21 @@ export const sourceOf = (...items: ({ live?: boolean; test?: boolean } | undefin
   items.length && items.some((x) => x?.test) ? "test" : items.length && items.every((x) => x?.live) ? "live" : "ai";
 const src = sourceOf;
 
+/** The fine print under the quote: says where each price comes from, so test data is never read as a real fare. */
+export function priceNote(lines: { label: string; src?: PriceSource }[]): string {
+  const of = (s: PriceSource) => lines.filter((l) => l.src === s).map((l) => l.label.toLowerCase().replace("sights and activities", "sights"));
+  const join = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const live = of("live"), test = of("test"), ai = of("ai");
+  if (!live.length && !test.length) return "Prices are Gemini's estimates from general knowledge, not live fares. Check availability before booking.";
+  const parts = [
+    live.length ? `${cap(join(live))}: live Duffel prices, which can change.` : "",
+    test.length ? `${cap(join(test))}: Duffel test data, not real prices.` : "",
+    ai.length ? `${cap(join(ai))}: Gemini's estimates.` : "",
+  ].filter(Boolean);
+  return `${parts.join(" ")} Check availability before booking.`;
+}
+
 /**
  * Days the rental car is priced for. A Duffel car's daily price is its total over the rental (pick-up on day 1,
  * drop-off on the last day: days - 1), so it is priced for exactly that. Gemini's car: its car_days, or the whole

@@ -1,6 +1,9 @@
 import type { Car, Flight, Hotel, Needs, TripBrief, TripPlan } from "../shared/types.js";
 import { countryOfAirport } from "../shared/currency.js";
-import { duffelCall, isoMinutes } from "./duffel.js";
+import { duffelCall, duffelTestMode, isoMinutes } from "./duffel.js";
+
+/** With a test token every Duffel price is test data: flag it so the planner shows "Duffel test data", not "Live price". */
+const testFlag = () => (duffelTestMode() ? { test: true as const } : {});
 
 /**
  * Live flights, hotels and rental cars for the AI Trip Planner, from Duffel (Flights, Stays, Cars).
@@ -71,7 +74,7 @@ async function oneWay(from: string, to: string, date: string, pax: number): Prom
       arrive_next_day: (last.arriving_at ?? "").slice(0, 10) > (first.departing_at ?? "").slice(0, 10),
       duration: dur(isoMinutes(o.slices?.[0]?.duration)),
       stops: via.length ? `${via.length} stop${via.length > 1 ? "s" : ""} via ${via.join(", ")}` : "Nonstop",
-      fare_inr: total / pax, live: true,
+      fare_inr: total / pax, live: true, ...testFlag(),
     });
     if (list.length >= LIVE_LIMIT) break;
   }
@@ -123,7 +126,7 @@ async function stays(at: Point, checkIn: string, checkOut: string, rooms: number
       tier: a.rating ? `${a.rating}-star` : "",
       rate_inr: total / rooms / nights, // per room per night, taxes included
       why: a.review_score ? `Guest score ${a.review_score}/10${a.review_count ? ` (${a.review_count} reviews)` : ""}` : "",
-      live: true,
+      live: true, ...testFlag(),
     });
     if (list.length >= LIVE_LIMIT) break;
   }
@@ -171,7 +174,7 @@ async function cars(at: Point, from: string, to: string, days: number, home: str
       daily_inr: total / days, mode: "Self-drive",
       includes: [r.car?.transmission && cap(r.car.transmission), r.mileage?.type === "unlimited" ? "Unlimited mileage" : "Limited mileage",
         r.payment_type === "postpaid" ? "Pay at the counter" : ""].filter(Boolean).join(" · "),
-      live: true,
+      live: true, ...testFlag(),
     });
     if (list.length >= LIVE_LIMIT) break;
   }

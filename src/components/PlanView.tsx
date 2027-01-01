@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Flight, Stop } from "../../shared/types";
 import { addDays, DOW, fmtDate, iso, originCity, parseISO, planCur, todayUTC } from "../lib/format";
 import { money } from "../../shared/currency";
-import { buildDays, carDays, homeCode, needsList, picks, planNeeds, price, removeStop, restoreStop, SOURCE_LABEL, sourceOf, tripLength, type PriceSource, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
+import { buildDays, carDays, priceNote, homeCode, needsList, picks, planNeeds, price, removeStop, restoreStop, SOURCE_LABEL, sourceOf, tripLength, type PriceSource, type FoodStyle, type PlanState, type Selection } from "../lib/trip";
 import { buildTripPdf } from "../lib/pdf";
 import { api } from "../lib/api";
 import { BudgetCheck } from "./BudgetCheck";
@@ -316,7 +316,7 @@ export function PlanView({ state, example, model, onChange, onPdf, onNewTrip, to
             </form>
           )}
           {mailSent && !mailOpen && <p className="fine trip-mail-sent" role="status">✓ Emailed to {mailSent.to.join(", ")} · {new Date(mailSent.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</p>}
-          <p className="fine">{example ? "Example figures for a sample Kochi–Delhi trip." : "Prices are Gemini's estimates from general knowledge, not live fares. Check availability before booking."}</p>
+          <p className="fine">{example ? "Example figures for a sample Kochi–Delhi trip." : priceNote(q.lines)}</p>
         </aside>
       </div>
 

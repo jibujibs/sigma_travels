@@ -18,6 +18,8 @@ const TOKEN_PREFIX = "duffel:";
 
 export const duffelConfigured = () => Boolean(process.env.DUFFEL_ACCESS_TOKEN?.trim());
 /** Live flights, hotels and cars in the AI Trip Planner: needs the token AND DUFFEL_PLANNER=on (each plan makes Duffel searches). */
+/** A duffel_test_… token: Duffel returns test data (e.g. "Duffel Airways"), not real prices. The planner labels it "Duffel test data". */
+export const duffelTestMode = () => (process.env.DUFFEL_ACCESS_TOKEN ?? "").trim().startsWith("duffel_test_");
 export const duffelPlannerOn = () => duffelConfigured() && (process.env.DUFFEL_PLANNER ?? "").trim().toLowerCase() === "on";
 
 interface Place { iata_code?: string; name?: string; city_name?: string }
